@@ -65,6 +65,7 @@ All names, emails (`.example`) and phone numbers (555-01xx) are fictional.
 | 8 | Under **Suggested next steps**, tick one, edit the wording (e.g. "Ask Mira who signs the data agreement"), set a due date → **Create 1 follow-up** → confirm **Create follow-ups**. | No follow-up is created until you confirm the wording and due date. Then open **Follow-ups** and **Home**, which both show it. |
 | 9 | On the application, click **Record feedback** → From *Corporate partner*, the feedback text, a **Project outcome** and the **Positive feedback** flag → Save. | The original feedback text can't be edited later. Flags are set by a person, never decided by the app. |
 | 10 | Open **Companies → Aster Labs**. Then click the **History** tab, and open **Contacts → Mira Castellanos**. | The top of the company page answers who the contact is, what happened last, which applications are open and the next follow-up. The latest brief can be opened without making a new one. The same records appear consistently on every page. |
+| 10b | Optional: **Add → Application from document** → choose `demo-application-form.pdf` (or `.docx`) from the demo files → **Suggest details with local AI** → **Apply selected** → **Continue** (Copperfield Renewables is suggested; create Priya Raman as a new contact) → **Continue** → **Create application**. Open the document under **Documents** → **Summarize with local AI** (about 30 s). | The partner's form is kept with the application and can be viewed or downloaded. The summary quotes the form word for word, and briefs for this application now include it. |
 | 11 | Finish on **Prototype & data** → "What works where". | Shows what works, what is an AI suggestion, and what isn't connected. |
 
 **In the public demo (Mode 1)**, steps 3 and 7 show "Not available in the online demo". Fill in the
@@ -78,8 +79,8 @@ never depends on it.
 
 | Category | What's in it |
 | --- | --- |
-| **Working (saved in this browser)** | Companies, contacts, activity history, follow-ups, applications with Lauren's 10 stages, Add email (manual), CSV import and export, JSON backup and restore, campaigns (tracking only), feedback and flags, dashboard, demo-data reset. |
-| **AI suggestions (local computer only)** | Add email suggestions and relationship briefs. These are always proposals: each one shows its source, and nothing is saved, sent or created without your confirmation. |
+| **Working (saved in this browser)** | Companies, contacts, activity history, follow-ups, applications with Lauren's 10 stages, applications started from a PDF/Word document (kept and viewable), Add email (manual), CSV import and export, JSON backup and restore, campaigns (tracking only), feedback and flags, dashboard, demo-data reset. |
+| **AI suggestions (local computer only)** | Add email and application-document suggestions, document summaries, and relationship briefs. These are always proposals: each one shows its source, and nothing is saved, sent or created without your confirmation. |
 | **Not connected / not built** | Salesforce, Outlook or any email account, Calendly, note-taking tools, cloud AI, sending emails or sequences, login, sharing between people. |
 
 ## Data storage limitation and proposed migration

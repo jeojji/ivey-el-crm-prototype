@@ -23,6 +23,8 @@ export function PrepPage() {
   const [applicationId, setApplicationId] = useState(params.get('application') ?? '');
   const presetActivities = params.get('activities');
   const [picked, setPicked] = useState<Set<string> | null>(presetActivities ? new Set(presetActivities.split(',')) : null);
+  const presetDocuments = params.get('documents');
+  const [pickedDocs, setPickedDocs] = useState<Set<string> | null>(presetDocuments !== null ? new Set(presetDocuments.split(',').filter(Boolean)) : null);
   const [running, setRunning] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -63,13 +65,31 @@ export function PrepPage() {
     return new Set((forApp.length ? forApp : candidates).slice(0, 6).map((a) => a.id));
   }, [candidates, applicationId]);
   const selected = picked ?? defaultPick;
-  const selection = { companyId: companyId || null, contactId: contactId || null, applicationId: applicationId || null, activityIds: candidates.filter((a) => selected.has(a.id)).map((a) => a.id) };
-  const { sources, truncated } = useMemo(() => buildSources(data.database, selection), [data.database, companyId, contactId, applicationId, [...selected].join()]);
+  // Documents (e.g. application forms) for the chosen application or company. Those of the chosen application are included by default.
+  const docCandidates = useMemo(
+    () => data.documents.filter((d) => (applicationId && d.applicationId === applicationId) || (companyId && d.companyId === companyId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [data.documents, applicationId, companyId],
+  );
+  const selectedDocs = pickedDocs ?? new Set(docCandidates.filter((d) => applicationId && d.applicationId === applicationId).slice(0, 2).map((d) => d.id));
+  const selection = {
+    companyId: companyId || null,
+    contactId: contactId || null,
+    applicationId: applicationId || null,
+    activityIds: candidates.filter((a) => selected.has(a.id)).map((a) => a.id),
+    documentIds: docCandidates.filter((d) => selectedDocs.has(d.id)).map((d) => d.id),
+  };
+  const { sources, truncated } = useMemo(() => buildSources(data.database, selection), [data.database, companyId, contactId, applicationId, [...selected].join(), selection.documentIds.join()]);
   const savedBriefs = data.briefs
     .filter((b) => (companyId && b.companyId === companyId) || (contactId && b.contactId === contactId))
     .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt))
     .slice(0, 5);
 
+  const toggleDoc = (id: string) => {
+    const next = new Set(selectedDocs);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPickedDocs(next);
+  };
   const toggle = (id: string) => {
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
@@ -130,7 +150,8 @@ export function PrepPage() {
   const canGenerate = availability.state === 'available' && (companyId || contactId) && sources.length > 0 && running === null;
 
   const communicationCount = selection.activityIds.length;
-  const recordCount = sources.length - communicationCount;
+  const documentCount = sources.filter((s) => s.kind === 'document').length;
+  const recordCount = sources.length - communicationCount - documentCount;
   const fromRecord = params.get('company') || params.get('contact') || params.get('application');
 
   return (
@@ -154,6 +175,7 @@ export function PrepPage() {
                 if (contact && contact.companyId !== v) setContactId('');
                 if (app && app.companyId !== v) setApplicationId('');
                 setPicked(null);
+                setPickedDocs(null);
               }}
               options={[{ value: '', label: 'Choose a company' }, ...[...companies].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.id, label: c.name }))]}
             />
@@ -166,7 +188,7 @@ export function PrepPage() {
             <SelectField
               label="Application"
               value={applicationId}
-              onChange={(v) => { setApplicationId(v); setPicked(null); }}
+              onChange={(v) => { setApplicationId(v); setPicked(null); setPickedDocs(null); }}
               options={[{ value: '', label: companyApps.length ? 'Not about a specific application' : 'No applications' }, ...companyApps.map((a) => ({ value: a.id, label: `${a.title} · ${a.stage}` }))]}
             />
           </div>
@@ -215,7 +237,7 @@ export function PrepPage() {
             <>
               <h3 className="text-sm font-semibold text-neutral-900">Records included ({sources.length})</h3>
               <p className="mt-0.5 text-xs text-neutral-600">
-                {communicationCount} of {candidates.length} saved communications, most relevant first, plus {recordCount} workspace record{recordCount === 1 ? '' : 's'} (the people, company and application chosen above, and their open follow-ups). Originals are only read, never changed.
+                {communicationCount} of {candidates.length} saved communications, most relevant first,{docCandidates.length > 0 && ` ${documentCount} of ${docCandidates.length} documents,`} plus {recordCount} workspace record{recordCount === 1 ? '' : 's'} (the people, company and application chosen above, and their open follow-ups). Originals are only read, never changed.
               </p>
               {sources.length > 0 && (
                 <ol className="mt-3 space-y-1.5 text-sm">
@@ -239,9 +261,32 @@ export function PrepPage() {
                 >
                   <Icon name="chevronRight" className={`h-4 w-4 text-neutral-500 transition-transform ${adjusting ? 'rotate-90' : ''}`} />
                   Adjust sources
-                  <span className="ml-auto text-xs font-normal text-neutral-500">{selected.size} of {candidates.length} communications selected</span>
+                  <span className="ml-auto text-xs font-normal text-neutral-500">{selection.activityIds.length} of {candidates.length} communications{docCandidates.length > 0 && `, ${selection.documentIds.length} of ${docCandidates.length} documents`} selected</span>
                 </button>
                 <div id="adjust-sources" hidden={!adjusting} className="border-t border-neutral-100 px-4 py-3">
+                  {docCandidates.length > 0 && (
+                    <div className="mb-4">
+                      <h4 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Documents</h4>
+                      <ul className="divide-y divide-neutral-100">
+                        {docCandidates.map((d) => (
+                          <li key={d.id}>
+                            <label className="flex cursor-pointer items-start gap-3 py-2.5">
+                              <input type="checkbox" checked={selectedDocs.has(d.id)} onChange={() => toggleDoc(d.id)} className="mt-1 h-4 w-4 accent-ivey-700" aria-label={`Use ${d.fileName}`} />
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium break-words text-neutral-900">{d.fileName}</span>
+                                <span className="block text-xs text-neutral-600">
+                                  Added {formatDateTime(d.createdAt)}
+                                  {d.applicationId && applicationById.get(d.applicationId) ? ` · ${applicationById.get(d.applicationId)!.title}` : ''}
+                                  {d.textStatus !== 'ok' ? ' · no readable text' : d.summary ? ' · key passages from its summary, then the start of the text' : ' · the start of its text (summarize it first to include key passages)'}
+                                </span>
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                      <h4 className="mt-3 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Communications</h4>
+                    </div>
+                  )}
                   {candidates.length === 0 ? (
                     <p className="text-sm text-neutral-600">No saved communications. The brief can still use the records above, but it will have little to say. Add emails, calls or meetings first for a useful brief.</p>
                   ) : (

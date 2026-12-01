@@ -43,6 +43,7 @@ export function AboutPage() {
     ['Campaigns', data.campaigns.length],
     ['Feedback', data.feedback.length],
     ['Briefs', data.briefs.length],
+    ['Documents', data.documents.length],
   ];
 
   async function backup(kind: 'current' | 'pre-upgrade') {
@@ -82,12 +83,12 @@ export function AboutPage() {
               <tbody className="divide-y divide-neutral-100 align-top">
                 <tr>
                   <td className="py-3 pr-4"><Badge className="bg-ivey-50 text-ivey-800 ring-ivey-200">Working</Badge><p className="mt-1 text-xs text-neutral-500">Saved in this browser</p></td>
-                  <td className="py-3 text-neutral-800">Companies, contacts, applications and pipeline, campaigns (tracking only), follow-ups, activity history, “Add email” with manual review, project feedback and flags, CSV import/export, JSON backup and restore.</td>
+                  <td className="py-3 text-neutral-800">Companies, contacts, applications and pipeline, campaigns (tracking only), follow-ups, activity history, “Add email” with manual review, applications started from a PDF or Word document (kept with the application and viewable), project feedback and flags, CSV import/export, JSON backup and restore.</td>
                 </tr>
                 <tr>
                   <td className="py-3 pr-4"><Badge className="bg-violet-50 text-violet-800 ring-violet-200">AI suggestions</Badge><p className="mt-1 text-xs text-neutral-500">{DEMO_MODE ? 'Not in this online demo' : 'Local computer only'}</p></td>
                   <td className="py-3 text-neutral-800">
-                    Suggested details from a pasted email, and relationship briefs with conversation prep. They run on a model on your own computer (Ollama), are always shown as suggestions with sources, and are never saved without your confirmation.
+                    Suggested details from a pasted email or an application document, document summaries with quotes, and relationship briefs with conversation prep. They run on a model on your own computer (Ollama), are always shown as suggestions with sources, and are never saved without your confirmation.
                     {DEMO_MODE && <span className="mt-1 block text-neutral-600">This online demo can't run them: they need the local installation (see SETUP-LOCAL-AI.md in the project).</span>}
                   </td>
                 </tr>
@@ -113,8 +114,8 @@ export function AboutPage() {
           <p className="mt-3 text-sm text-neutral-600">
             <strong className="font-semibold text-neutral-800">Local AI (optional):</strong>{' '}
             {DEMO_MODE
-              ? 'not available in this online demo. On a computer set up with Ollama, “Add email” can suggest details using a model that runs entirely on that computer.'
-              : '“Add email” can suggest details using a model running on this computer through Ollama. Emails are never sent to a cloud AI, and there is no cloud fallback. Suggestions are only proposals that you review.'}
+              ? 'not available in this online demo. On a computer set up with Ollama, “Add email” and “New application from a document” can suggest details using a model that runs entirely on that computer.'
+              : '“Add email” and “New application from a document” can suggest details using a model running on this computer through Ollama. Emails and documents are never sent to a cloud AI, and there is no cloud fallback. Suggestions are only proposals that you review.'}
           </p>
         </Card>
 
@@ -124,6 +125,10 @@ export function AboutPage() {
               Data is saved in <strong className="font-semibold text-neutral-900">this browser's local storage</strong> on this
               device only. It is not shared with anyone, not backed up, and not a secure database.
             </p>
+            <p>
+              Document files (PDF, Word) are kept in the same browser's file storage (IndexedDB), because they're too large for local
+              storage. Their text and summaries are saved with the other records. A JSON backup includes the files.
+            </p>
             <p>Clearing your browser data, or using a different browser or computer, gives you a separate workspace.</p>
             <p className="text-xs text-neutral-500">Storage key: <code className="rounded bg-neutral-100 px-1 py-0.5">{STORAGE_KEY}</code></p>
           </div>
@@ -132,7 +137,7 @@ export function AboutPage() {
         <Card title="Demo data and backups" className="lg:col-span-2">
           <div id="demo-data" className="scroll-mt-6" />
           <p className="mb-4 text-sm text-neutral-700">What's saved in this browser right now:</p>
-          <dl className="mb-5 grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-8">
+          <dl className="mb-5 grid grid-cols-2 gap-4 sm:grid-cols-5 xl:grid-cols-9">
             {counts.map(([label, n]) => (
               <div key={label} className="rounded-lg bg-neutral-50 px-4 py-3">
                 <dt className="text-xs text-neutral-600">{label}</dt>

@@ -35,7 +35,9 @@ Whether the final system complements Salesforce or replaces some of its workflow
 - React 18 + TypeScript (strict) + Vite + Tailwind CSS v4 (`@tailwindcss/vite`).
 - React Router with `HashRouter`, plus `base: './'` in `vite.config.ts`, so the built app
   works under any GitHub Pages repository path (e.g. `https://user.github.io/repo-name/`).
-- No backend. Data persists in `localStorage` under `el-relationship-workspace:v3` (schema 3).
+- No backend. Data persists in `localStorage` under `el-relationship-workspace:v3` (schema 3); document files in
+  IndexedDB (`el-relationship-workspace-files`).
+- Dependencies for documents: `pdfjs-dist` 4.10.38 and `mammoth` 1.9.0, loaded lazily (own chunks).
   Older keys (`…:v2`, `…:v1`) are read for the upgrade and never written, so they stay as backups.
 
 ## Local AI (optional, Add email suggestions)
@@ -61,6 +63,11 @@ Setup and limitations for the owner: `SETUP-LOCAL-AI.md`. Architecture:
   `src/lib/briefSources.ts` (`buildSources` S1…Sn, `briefFreshness`), backend `POST /local-ai/brief`
   (timeout `LOCAL_AI_BRIEF_TIMEOUT_MS`, default 240 s, num_predict 1800). Both endpoints use num_ctx 16384 so the model isn't reloaded.
   Pages `PrepPage.tsx` (/prep) and `BriefPage.tsx` (/briefs/:id). Saved in the optional `briefs` collection.
+
+- Documents: `DOCUMENT_SYSTEM_PROMPT` + `buildUserPrompt` (`sourceKind: 'document'`, `<document>` tags) reuse the
+  extraction contract and `validateExtraction` (`asDocumentResult` fixes wording, forces isForwarded false).
+  Summaries: `DOCUMENT_SUMMARY_SCHEMA`/`_SYSTEM_PROMPT`, `validateDocumentSummary` (= `validateBrief`, facts only),
+  backend `POST /local-ai/document-summary` (brief timeout, num_predict 1400), parts from `summarySources` (≤ 6 × 3,400 chars).
 
 ### AI rules (don't weaken)
 - Never call a non-local endpoint, and never add a cloud fallback.
@@ -110,6 +117,13 @@ templateSubject/templateBody, participants[] {contactId, companyId at add time, 
 givenBy, receivedOn, **originalText** (immutable), outcome, notes, flags[] {flag, flaggedAt, note}, editHistory.
 Both are optional lists added after schema 3 (`withOptionalLists`), like briefs.
 
+**Document** (optional `documents` list, no schema bump): `applicationId` (null after the application is deleted),
+`companyId` (at the time), `fileName`, `mimeType`, `fileKind` (pdf/docx), `sizeBytes`, `fileHash` (SHA-256),
+`pageCount`, **`extractedText`** (immutable), `textStatus` (ok/no-text/failed), `notes`, `aiAssist?`, `summary?`
+(DocumentSummary: facts with quotes, parts read). The file bytes live in IndexedDB (`data/fileStore.ts`,
+`repository.saveFile/getFile/removeFile/pruneFiles`), never in localStorage. JSON backups embed them as
+`documentFiles` (base64); `checkBackup` strips them from the db and returns `files`.
+
 **Activity / Task:** `companyId` (the company at the time), `contactId`, and `applicationId`
 (optional link to an application, added in schema 3). Activities also have optional
 `email?: EmailDetails` (direction, from, to, forwarded, originalSender, dateKnown,
@@ -154,6 +168,19 @@ Migrations: `src/data/migrations.ts`: `migrateV1` (1→2), `migrateV2` (2→3: e
   in REQUIREMENTS.md for Lauren to confirm.
 - Deleting an application keeps its activities and follow-ups (it only clears `applicationId`).
   Companies with applications can't be deleted. Deleting a contact clears `primaryContactId`.
+
+### Document rules
+- Read in the browser only (pdf.js with eval off and fonts off; mammoth for .docx). Only PDF and .docx, ≤ 20 MB.
+  No-text/failed files are still saved and viewable; the AI is not offered for them.
+- `extractedText`, the file and `fileHash` never change: `updateDocument` accepts only `notes` and `summary`.
+- Saving: `saveBatchWithFile` stores the file, then one `bulkWrite` (new company/contact/application + document);
+  if the write fails the file is removed. Same `fileHash` already saved → warning + explicit "Save anyway".
+- Word HTML for the viewer goes through `docxToSafeHtml` (no scripts/styles/frames/handlers, web links and embedded images only).
+- Deleting an application unlinks its documents (kept on the company). Companies with documents can't be deleted.
+  Reset/clear/restore prune files no record uses.
+- Briefs: `BriefSelection.documentIds`; a document source = the summary's quotes + the start of the text (`documentBriefText`).
+- `DocumentIntakePage` serves `/applications/new-from-document` (new) and `/documents/new?application=` (attach); it is
+  keyed by the address so state never carries between them.
 
 ### Import rules (don't weaken these)
 - Never drop data: unknown picklist values are imported as written and flagged. Blank cells never clear fields.
@@ -205,6 +232,10 @@ src/
   lib/email.ts             Email intake: contact/company suggestions, duplicate check, fingerprint
   pages/EmailIntakePage.tsx  4-step "Add email" (email → contact & company → application → review & save)
   pages/EmailDetailPage.tsx  Original message (read-only), notes, links + corrections, edit history
+  pages/DocumentIntakePage.tsx  New application from a PDF/Word document (3 steps), or attach a document to an application
+  pages/DocumentPage.tsx   Document viewer, extracted text, notes, local-AI summary
+  components/documents.tsx DocumentList, FilePicker, DocumentSummaryView;  lib/documents.ts  reading, splitting, brief text
+  data/fileStore.ts        IndexedDB store for document files
   pages/PrepPage.tsx       Conversation prep: choose records, preview sources, generate brief
   pages/BriefPage.tsx      Brief: facts with sources, suggestions, drafts, confirm-to-task, freshness
   lib/briefSources.ts      Numbered source pack from a selection; outdated detection
@@ -329,6 +360,10 @@ server/
     reasons, bulk accept, Change/rename, ready vs need-review counts; Edit for every preview row with current vs
     proposed, restore, recalculation and a kept draft. Verified: import logic 59, link/edit logic 33, import
     screens 32, link/edit walkthrough 37, real templates 7 (counts only), demo journey 20.
+18. **Application documents** ✅ (2026-12-01) Start an application from a PDF/Word document (3 steps, one
+    all-or-nothing save), documents kept with the application (viewer, download, extracted text, notes),
+    local-AI field suggestions and quoted summaries, documents in briefs, files in IndexedDB and in backups.
+    Verified: logic 26, browser walkthrough with the real model 50, injection/brief checks with the real model.
 17. **Deploy** ✅ Repo https://github.com/jeojji/ivey-el-crm-prototype (public). Live at
    https://jeojji.github.io/ivey-el-crm-prototype/. Every push to `main` rebuilds and
    redeploys via `.github/workflows/deploy.yml` (Pages source: GitHub Actions).
@@ -346,7 +381,7 @@ sensible next step if tests should live in the repo.
 ## Remaining work and open questions
 - All phases were pushed on 2026-10-20 (commit 7f8e848). Anyone who
   used the live site gets the upgrade screen (schema 2 → 3) once.
-- From the Possible Workflow PDF, not built: application documents, uploading saved email files, a review queue for uncertain matches, refreshing a brief
+- From the Possible Workflow PDF, not built: uploading saved email files, a review queue for uncertain matches, refreshing a brief
   automatically after a meeting.
 - Open questions for Lauren are listed at the end of REQUIREMENTS.md (project-type list for
   contacts, referral Source wording, "Not an Ivey Alumnus"/EMBA, multi-select project participation,

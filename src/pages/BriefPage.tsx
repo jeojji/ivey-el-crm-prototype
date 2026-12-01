@@ -24,6 +24,8 @@ function sourceHref(db: Database, kind: Brief['sources'][number]['kind'], record
       return db.applications.some((a) => a.id === recordId) ? `/applications/${recordId}` : null;
     case 'task':
       return db.tasks.some((t) => t.id === recordId) ? '/follow-ups' : null;
+    case 'document':
+      return db.documents.some((d) => d.id === recordId) ? `/documents/${recordId}` : null;
     case 'activity': {
       const a = db.activities.find((x) => x.id === recordId);
       if (!a) return null;
@@ -133,6 +135,7 @@ export function BriefPage() {
     ...(brief.contactId ? { contact: brief.contactId } : {}),
     ...(brief.applicationId ? { application: brief.applicationId } : {}),
     activities: brief.sources.filter((s) => s.kind === 'activity').map((s) => s.recordId).join(','),
+    documents: brief.sources.filter((s) => s.kind === 'document').map((s) => s.recordId).join(','),
   }).toString()}`;
   const setEdit = (k: keyof Brief['edits'], v: string) => setEdits((e) => (e ? { ...e, [k]: v } : e));
 

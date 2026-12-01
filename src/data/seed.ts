@@ -507,5 +507,5 @@ export function createSampleDatabase(now = new Date()): Database {
     },
   ];
 
-  return { schemaVersion: SCHEMA_VERSION, companies, contacts, activities, tasks, applications, briefs: [], campaigns, feedback };
+  return { schemaVersion: SCHEMA_VERSION, companies, contacts, activities, tasks, applications, briefs: [], campaigns, feedback, documents: [] };
 }

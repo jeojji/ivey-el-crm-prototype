@@ -374,6 +374,31 @@ Saved briefs are an optional `briefs` list in the database (no schema bump; olde
 without it load as empty). JSON backups include briefs. A brief's links may point to records
 deleted later; it's then shown as outdated.
 
+## Application documents (PDF / Word)
+
+Requested 2026-12-01: applications sometimes arrive as a PDF or Word document. Start an application by
+importing the document, keep the document with the application to view later, and let the AI read and
+summarize it for briefs and meetings. Code: `src/lib/documents.ts` (reading, splitting, brief text),
+`pages/DocumentIntakePage.tsx`, `pages/DocumentPage.tsx`, `components/documents.tsx`, files in
+`src/data/fileStore.ts` (IndexedDB); AI in `src/ai/extraction.ts` (`DOCUMENT_SYSTEM_PROMPT`) and
+`src/ai/brief.ts` (`DOCUMENT_SUMMARY_*`, `validateDocumentSummary`), backend `POST /local-ai/document-summary`.
+
+| Request | How it's met |
+| --- | --- |
+| Start an application from a document | **+ Add → Application from document** (also on Applications and company/contact pages). 3 steps: Document → Contact & company → Application & save. The file is read in the browser (pdf.js, mammoth): nothing is uploaded. One all-or-nothing save creates any new company/contact, the application and the document. Stage defaults to *Application submitted* (editable). |
+| Accepted files | PDF and Word `.docx`, up to 20 MB. Old `.doc` files are refused with "Save As .docx" advice. Scanned PDFs (no text) and password-protected PDFs can be saved and viewed, but the AI can't read them (OCR isn't built). |
+| Document saved and viewable under the application | **Documents** card on the application (and on the company's Applications tab). Document page: PDF in the browser's viewer, Word shown as sanitized formatted text, **Download original**, and **Text the AI reads**. |
+| AI fills in the application | Optional "Suggest details with local AI" on step 1: same contract and checks as Add email (verbatim evidence, unknown = blank, no company from a domain, injection detection). Program and deadline are never suggested; Lauren fills them. |
+| AI summary for briefs and meetings | **Summarize with local AI** on the document page. Summary, partner commitments, open questions (each with a verified quote) and missing information. Long documents: the first ~20,000 characters (6 parts) are read, and the page says so. Saved with the document. |
+| Used in briefs | Conversation prep includes the application's documents by default (choosable under Adjust sources). The brief source is the summary's quoted passages (the document's own words) plus the start of the text, so brief facts can cite the document. |
+| Preserve the original | `extractedText`, the file and its fingerprint never change (`updateDocument` only accepts notes and summary). Same file twice → "already saved" warning and an explicit "Save anyway". |
+| Deleting | Deleting a document removes its record and file. Deleting an application keeps its documents on the company (unlinked). A company with documents can't be deleted. |
+
+Storage: an optional `documents` list (no schema bump, like briefs). Each record holds file name, type,
+size, page count, SHA-256 fingerprint, the extracted text, notes, optional `aiAssist` and `summary`. The
+file itself is in the browser's IndexedDB (`el-relationship-workspace-files`), because localStorage is too
+small. JSON backups embed the files (base64, `documentFiles`) and restore them. Reset/clear removes them.
+
 ## Campaign tracking
 
 From Lauren's "Campaigns" section: outreach for **all EL project types**, for (1) inviting new partners
@@ -437,3 +462,5 @@ Listed for completeness. The prototype doesn't implement or claim these:
 5. Should Contact Status be added to the contacts import template?
 6. Do "awaiting review" (Application submitted or Meeting completed) and "approaching deadline" (within 14 days, before Team Confirmed) match how she works?
 7. Should application project types use the "MBA/HBA Ivey Field Project" spelling like the account list, or "MBA/HBA Field Project" as in the Opportunity list?
+8. Which documents arrive in practice (application forms, proposals, NDAs)? Is a 20 MB limit enough, and are scanned PDFs common (OCR would be a separate piece of work)?
+9. Should the stage default to "Application submitted" when an application starts from a document?

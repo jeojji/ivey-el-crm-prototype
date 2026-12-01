@@ -6,12 +6,15 @@ import { MAX_PACK_CHARS, MAX_SOURCE_CHARS, MAX_SOURCES, type BriefSource } from 
 import { ACTIVITY_LABELS, fullName } from './selectors';
 import { formatDate } from './dates';
 import { termLabel } from './applications';
+import { documentBriefText } from './documents';
 
 export interface BriefSelection {
   companyId: string | null;
   contactId: string | null;
   applicationId: string | null;
   activityIds: string[];
+  /** Documents (e.g. application forms) to include. Optional for older links. */
+  documentIds?: string[];
 }
 
 const line = (label: string, value: string | number | null | undefined) => (value === '' || value == null ? null : `${label}: ${value}`);
@@ -87,6 +90,18 @@ export function buildSources(db: Database, sel: BriefSelection): { sources: Brie
     });
   }
 
+  // Documents: the passages their verified summary quoted, then the start of the text.
+  const docs = db.documents.filter((d) => (sel.documentIds ?? []).includes(d.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const d of docs) {
+    out.push({
+      kind: 'document',
+      recordId: d.id,
+      label: `Document · ${d.fileName}`,
+      updatedAt: d.updatedAt,
+      text: clip(documentBriefText(d)),
+    });
+  }
+
   const chosen = db.activities.filter((a) => sel.activityIds.includes(a.id)).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
   for (const a of chosen) {
     const when = a.email && !a.email.dateKnown ? 'date unknown' : a.occurredAt.slice(0, 10);
@@ -151,6 +166,7 @@ export function briefFreshness(brief: Brief, db: Database): BriefFreshness {
     application: db.applications,
     activity: db.activities,
     task: db.tasks,
+    document: db.documents,
   } as const;
   const changed: BriefFreshness['changed'] = [];
   for (const s of brief.sources) {

@@ -17,6 +17,7 @@ import { ActivityTimeline } from '../components/ActivityTimeline';
 import { FollowUpList } from '../components/FollowUpList';
 import { FeedbackForm, FeedbackList } from '../components/feedback';
 import { LinkedImpact, plural } from '../components/LinkedImpact';
+import { DocumentList } from '../components/documents';
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -61,7 +62,7 @@ function StageTrack({ stage }: { stage: string }) {
 export function ApplicationDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { applicationById, companyById, contactById, activities, tasks, feedback, briefs, updateApplication, deleteApplication } = useData();
+  const { applicationById, companyById, contactById, activities, tasks, feedback, briefs, documents, updateApplication, deleteApplication } = useData();
   const { notify } = useToast();
   const [modal, setModal] = useState<'edit' | 'feedback' | 'delete' | null>(null);
   const close = () => setModal(null);
@@ -82,6 +83,7 @@ export function ApplicationDetailPage() {
   const history = activities.filter((a) => a.applicationId === id);
   const openTasks = tasks.filter((t) => t.applicationId === id && t.status === 'open').sort(byDueAsc);
   const doneTasks = tasks.filter((t) => t.applicationId === id && t.status === 'done');
+  const appDocs = documents.filter((d) => d.applicationId === id);
   const idx = stageIndex(app.stage);
   const next = idx >= 0 && idx < 7 ? APPLICATION_STAGES[idx + 1] : null; // Identifying … Active → next step; outcomes have no "next"
   const prev = idx > 0 && idx < 8 ? APPLICATION_STAGES[idx - 1] : null;
@@ -152,6 +154,17 @@ export function ApplicationDetailPage() {
           </Card>
 
           <Card
+            title={`Documents (${appDocs.length})`}
+            action={<Link to={`/documents/new?application=${id}`} className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-800 shadow-xs hover:bg-neutral-50"><Icon name="plus" className="h-3.5 w-3.5" />Add document</Link>}
+          >
+            {appDocs.length ? (
+              <DocumentList documents={appDocs} />
+            ) : (
+              <p className="text-sm text-neutral-600">No documents yet. Add the partner's application form or proposal (PDF or Word) to keep it here for reference. The local AI can summarize it for briefs.</p>
+            )}
+          </Card>
+
+          <Card
             title={`Feedback & outcome (${feedback.filter((f) => f.applicationId === id).length})`}
             action={<Button size="sm" variant="secondary" icon="plus" onClick={() => setModal('feedback')}>Record feedback</Button>}
           >
@@ -218,6 +231,7 @@ export function ApplicationDetailPage() {
             items={[
               [history.length, `${plural(history.length, 'activity stays', 'activities stay')} on the company and contact, no longer linked to this application.`],
               [openTasks.length + doneTasks.length, `${plural(openTasks.length + doneTasks.length, 'follow-up stays', 'follow-ups stay')}, no longer linked to it.`],
+              [appDocs.length, `${plural(appDocs.length, 'document stays', 'documents stay')} on the company (with the file, its text and summary), no longer linked to an application.`],
               [feedback.filter((f) => f.applicationId === id).length, `${plural(feedback.filter((f) => f.applicationId === id).length, 'feedback record stays', 'feedback records stay')} on the company, with the project's name and any flags.`],
             ]}
           />

@@ -14,6 +14,7 @@ import { CompanyForm } from '../components/CompanyForm';
 import { ActivityTimeline, ActivityTypeIcon } from '../components/ActivityTimeline';
 import { FollowUpList } from '../components/FollowUpList';
 import { ApplicationMiniList, StageBadge } from '../components/applications';
+import { DocumentList } from '../components/documents';
 import { CompanyFlags } from '../components/feedback';
 import { isClosed, termSortKey } from '../lib/applications';
 import { AddMenu } from '../components/AddMenu';
@@ -54,7 +55,8 @@ const notRecorded = <span className="text-neutral-500">Not recorded</span>;
 export function CompanyDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { companyById, contactById, contacts, activities, tasks, applications, briefs, feedback, updateCompany, deleteCompany } = useData();
+  const { companyById, contactById, contacts, activities, tasks, applications, briefs, feedback, documents, updateCompany, deleteCompany } = useData();
+  const companyDocs = documents.filter((d) => d.companyId === id);
   const { notify } = useToast();
   const [params, setParams] = useSearchParams();
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'overview';
@@ -134,7 +136,7 @@ export function CompanyDetailPage() {
     }
   }
 
-  const hasLinks = people.length > 0 || history.length > 0 || tasks.some((t) => t.companyId === id) || companyApps.length > 0 || feedback.some((f) => f.companyId === id);
+  const hasLinks = people.length > 0 || history.length > 0 || tasks.some((t) => t.companyId === id) || companyApps.length > 0 || feedback.some((f) => f.companyId === id) || companyDocs.length > 0;
 
   return (
     <>
@@ -329,6 +331,11 @@ export function CompanyDetailPage() {
             )}
             <p className="mt-3 text-xs text-neutral-500">Each application has its own stage, separate from the partner status.</p>
           </Card>
+          {companyDocs.length > 0 && (
+            <Card title={`Documents (${companyDocs.length})`} className="mt-6">
+              <DocumentList documents={companyDocs} showApplication showSummary={false} />
+            </Card>
+          )}
         </TabPanel>
       )}
 
@@ -400,6 +407,7 @@ export function CompanyDetailPage() {
               [tasks.filter((t) => t.companyId === id).length, 'follow-up', 'follow-ups'],
               [companyApps.length, 'application', 'applications'],
               [feedback.filter((f) => f.companyId === id).length, 'feedback record', 'feedback records'],
+              [companyDocs.length, 'document', 'documents'],
             ].filter(([n]) => (n as number) > 0).map(([n, one, many]) => <li key={one as string}>{n as number} {n === 1 ? one : many}</li>)}
           </ul>
           <p className="mt-2 text-sm text-neutral-600">Move or delete those first. If the company is simply no longer active, change its partner status instead.</p>

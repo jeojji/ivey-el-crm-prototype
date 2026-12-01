@@ -4,7 +4,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import {
+  DOCUMENT_SYSTEM_PROMPT,
   EXTRACTION_SCHEMA,
+  asDocumentResult,
   MAX_EMAIL_CHARS,
   MalformedResponseError,
   SYSTEM_PROMPT,
@@ -14,7 +16,24 @@ import {
   type ExtractResponse,
   type StatusResponse,
 } from '../src/ai/extraction';
-import { BRIEF_SCHEMA, BRIEF_SYSTEM_PROMPT, MAX_SOURCES, buildBriefPrompt, validateBrief, type BriefRequest, type BriefResponse } from '../src/ai/brief';
+import {
+  BRIEF_SCHEMA,
+  BRIEF_SYSTEM_PROMPT,
+  DOCUMENT_SUMMARY_MAX_PARTS,
+  DOCUMENT_SUMMARY_SCHEMA,
+  DOCUMENT_SUMMARY_SYSTEM_PROMPT,
+  MAX_SOURCES,
+  SOURCE_KINDS,
+  buildBriefPrompt,
+  buildDocumentSummaryPrompt,
+  validateBrief,
+  validateDocumentSummary,
+  type BriefRequest,
+  type BriefResponse,
+  type BriefSource,
+  type DocumentSummaryRequest,
+  type DocumentSummaryResponse,
+} from '../src/ai/brief';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -88,6 +107,8 @@ function parseInput(body: unknown): EmailInput | null {
     date: str('date').slice(0, 40),
     forwardedTicked: b.forwardedTicked === true,
     direction: b.direction === 'sent' ? 'sent' : 'received',
+    sourceKind: b.sourceKind === 'document' ? 'document' : 'email',
+    fileName: str('fileName').slice(0, 200),
   };
 }
 
@@ -144,19 +165,50 @@ async function callModel(opts: LocalAiOptions, req: { schema: object; system: st
   }
 }
 
+function parseSources(list: unknown[], max: number): BriefSource[] {
+  const sstr = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return list.slice(0, max).flatMap((x) => {
+    if (!x || typeof x !== 'object') return [];
+    const r = x as Record<string, unknown>;
+    if (typeof r.id !== 'string' || typeof r.text !== 'string') return [];
+    const kind = SOURCE_KINDS.includes(r.kind as BriefSource['kind']) ? (r.kind as BriefSource['kind']) : 'activity';
+    return [{ id: sstr(r.id, 6), kind, recordId: sstr(r.recordId, 80), label: sstr(r.label, 200), text: sstr(r.text, 5000), updatedAt: sstr(r.updatedAt, 40) }];
+  });
+}
+
+function parseDocumentSummaryRequest(body: unknown): DocumentSummaryRequest | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>;
+  if (!Array.isArray(b.sources) || b.sources.length === 0) return null;
+  const sources = parseSources(b.sources, DOCUMENT_SUMMARY_MAX_PARTS).map((s) => ({ ...s, kind: 'document' as const }));
+  if (!sources.length) return null;
+  const sstr = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const total = Number(b.partsTotal);
+  return { fileName: sstr(b.fileName, 200), companyName: sstr(b.companyName, 200), sources, partsTotal: Number.isInteger(total) && total >= sources.length ? total : sources.length };
+}
+
+export async function documentSummary(body: unknown, opts: LocalAiOptions = {}): Promise<DocumentSummaryResponse> {
+  const req = parseDocumentSummaryRequest(body);
+  if (!req) return { ok: false, code: 'bad-request', message: 'This document has no readable text to summarize.' };
+  const c = config(opts);
+  const call = await callModel(opts, { schema: DOCUMENT_SUMMARY_SCHEMA, system: DOCUMENT_SUMMARY_SYSTEM_PROMPT, user: buildDocumentSummaryPrompt(req), numPredict: 1400, timeoutMs: c.briefTimeoutMs });
+  if (!call.ok) return call;
+  try {
+    const v = validateDocumentSummary(call.content, req.sources);
+    const { summary, commitments, outstandingQuestions, missingInformation } = v.content;
+    return { ok: true, content: { summary, commitments, outstandingQuestions, missingInformation }, warnings: v.warnings, flaggedSources: v.flaggedSources, stats: v.stats, model: call.model, durationMs: call.durationMs };
+  } catch (err) {
+    return { ok: false, code: 'malformed', message: `${err instanceof MalformedResponseError ? err.message : 'The model’s answer couldn’t be read.'} Try again.` };
+  }
+}
+
 function parseBriefRequest(body: unknown): BriefRequest | null {
   if (!body || typeof body !== 'object') return null;
   const b = body as Record<string, unknown>;
   const f = (b.focus && typeof b.focus === 'object' ? b.focus : {}) as Record<string, unknown>;
   const sstr = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
   if (!Array.isArray(b.sources) || b.sources.length === 0) return null;
-  const sources = b.sources.slice(0, MAX_SOURCES).flatMap((x) => {
-    if (!x || typeof x !== 'object') return [];
-    const r = x as Record<string, unknown>;
-    if (typeof r.id !== 'string' || typeof r.text !== 'string') return [];
-    const kind = ['company', 'contact', 'application', 'activity', 'task'].includes(r.kind as string) ? (r.kind as BriefRequest['sources'][number]['kind']) : 'activity';
-    return [{ id: sstr(r.id, 6), kind, recordId: sstr(r.recordId, 80), label: sstr(r.label, 200), text: sstr(r.text, 5000), updatedAt: sstr(r.updatedAt, 40) }];
-  });
+  const sources = parseSources(b.sources, MAX_SOURCES);
   if (!sources.length) return null;
   return {
     focus: { companyName: sstr(f.companyName, 200), contactName: sstr(f.contactName, 200), contactFirstName: sstr(f.contactFirstName, 100), applicationTitle: sstr(f.applicationTitle, 200), doNotContact: f.doNotContact === true },
@@ -182,11 +234,13 @@ export async function brief(body: unknown, opts: LocalAiOptions = {}): Promise<B
 export async function extract(body: unknown, opts: LocalAiOptions = {}): Promise<ExtractResponse> {
   const c = config(opts);
   const input = parseInput(body);
-  if (!input) return { ok: false, code: 'bad-request', message: 'Paste the email message first.' };
-  const call = await callModel(opts, { schema: EXTRACTION_SCHEMA, system: SYSTEM_PROMPT, user: buildUserPrompt(input), numPredict: 900, timeoutMs: c.timeoutMs });
+  if (!input) return { ok: false, code: 'bad-request', message: 'There’s no text to read yet.' };
+  const isDoc = input.sourceKind === 'document';
+  const call = await callModel(opts, { schema: EXTRACTION_SCHEMA, system: isDoc ? DOCUMENT_SYSTEM_PROMPT : SYSTEM_PROMPT, user: buildUserPrompt(input), numPredict: 900, timeoutMs: c.timeoutMs });
   if (!call.ok) return call.code === 'timeout' ? { ...call, message: `The local model didn’t answer within ${Math.round(c.timeoutMs / 1000)} seconds. Try again, or fill in the details by hand.` } : call;
   try {
-    const { extraction, warnings } = validateExtraction(call.content, input.originalText);
+    const checked = validateExtraction(call.content, input.originalText);
+    const { extraction, warnings } = isDoc ? asDocumentResult(checked) : checked;
     return { ok: true, extraction, warnings, model: call.model, durationMs: call.durationMs, truncated: input.originalText.length > MAX_EMAIL_CHARS };
   } catch (err) {
     if (err instanceof MalformedResponseError) return { ok: false, code: 'malformed', message: `${err.message} Try again, or fill in the details by hand.` };
@@ -252,6 +306,16 @@ export function localAiPlugin(opts: LocalAiOptions = {}): Plugin {
           return send(res, 400, { ok: false, code: 'bad-request', message: 'The request couldn’t be read (too large or not JSON).' });
         }
         return send(res, 200, await brief(body, opts));
+      }
+      if (req.method === 'POST' && req.url === '/local-ai/document-summary') {
+        if (!String(req.headers['content-type']).includes('application/json')) return send(res, 415, { ok: false, code: 'bad-request', message: 'Expected JSON.' });
+        let body: unknown;
+        try {
+          body = await readJson(req);
+        } catch {
+          return send(res, 400, { ok: false, code: 'bad-request', message: 'The request couldn’t be read (too large or not JSON).' });
+        }
+        return send(res, 200, await documentSummary(body, opts));
       }
       return send(res, 404, { ok: false, code: 'error', message: 'Unknown local AI endpoint.' });
     } catch {

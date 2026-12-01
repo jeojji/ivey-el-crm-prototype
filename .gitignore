@@ -6,4 +6,6 @@ dist
 # Private reference material (real contact details). Never commit.
 reference/
 *.docx
+# The one exception: the fictional demo application form (made up, no real details).
+!public/demo/demo-application-form.docx
 SF_Import_*.csv

@@ -3,6 +3,7 @@ import { SCHEMA_VERSION, type CollectionName, type Database, type EntityInput, t
 import { isV1Database, isV2Database, previewMigration, upgradeToCurrent, type MigrationPreview, type V1Database, type V2Database } from './migrations';
 import type { BulkWrite, DataRepository } from './repository';
 import { createSampleDatabase } from './seed';
+import { blobToBase64, fileStore } from './fileStore';
 
 export const STORAGE_KEY = 'el-relationship-workspace:v3';
 /**
@@ -21,13 +22,13 @@ function isDatabase(value: unknown): value is Database {
     Array.isArray(db.activities) &&
     Array.isArray(db.tasks) &&
     Array.isArray(db.applications) &&
-    ['briefs', 'campaigns', 'feedback'].every((k) => db[k] === undefined || Array.isArray(db[k]))
+    ['briefs', 'campaigns', 'feedback', 'documents'].every((k) => db[k] === undefined || Array.isArray(db[k]))
   );
 }
 
 /** Lists added after schema 3 shipped: data saved before they existed simply has none yet. */
 export function withOptionalLists(db: Database): Database {
-  return { ...db, briefs: db.briefs ?? [], campaigns: db.campaigns ?? [], feedback: db.feedback ?? [] };
+  return { ...db, briefs: db.briefs ?? [], campaigns: db.campaigns ?? [], feedback: db.feedback ?? [], documents: db.documents ?? [] };
 }
 
 function getItem(key: string): string | null {
@@ -85,7 +86,28 @@ export class LocalStorageRepository implements DataRepository {
       }
       return null;
     }
-    return JSON.stringify(this.read(), null, 2);
+    // Document files travel inside the backup (base64), so a restore brings them back too.
+    const db = this.read();
+    const documentFiles: Record<string, { mimeType: string; base64: string }> = {};
+    for (const d of db.documents) {
+      const blob = await fileStore.get(d.id).catch(() => null);
+      if (blob) documentFiles[d.id] = { mimeType: d.mimeType, base64: await blobToBase64(blob) };
+    }
+    return JSON.stringify(db.documents.length ? { ...db, documentFiles } : db, null, 2);
+  }
+
+  async saveFile(id: string, file: Blob): Promise<void> {
+    await fileStore.put(id, file);
+  }
+  async getFile(id: string): Promise<Blob | null> {
+    return fileStore.get(id);
+  }
+  async removeFile(id: string): Promise<void> {
+    await fileStore.remove(id);
+  }
+  async pruneFiles(keepIds: string[]): Promise<void> {
+    const keep = new Set(keepIds);
+    for (const key of await fileStore.keys()) if (!keep.has(key)) await fileStore.remove(key);
   }
 
   private read(): Database {
@@ -158,7 +180,7 @@ export class LocalStorageRepository implements DataRepository {
   async bulkWrite(batch: BulkWrite): Promise<void> {
     const now = new Date().toISOString();
     const next: Database = { ...this.read() };
-    for (const collection of ['companies', 'contacts', 'activities', 'tasks', 'applications', 'briefs', 'campaigns', 'feedback'] as const) {
+    for (const collection of ['companies', 'contacts', 'activities', 'tasks', 'applications', 'briefs', 'campaigns', 'feedback', 'documents'] as const) {
       let list = ((next[collection] as unknown as { id: string }[] | undefined) ?? []);
       const updates = batch.updates[collection] ?? [];
       if (updates.length) {

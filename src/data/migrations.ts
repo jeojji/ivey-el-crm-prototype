@@ -158,6 +158,7 @@ export function migrateV2(v2: V2Database): Database {
     briefs: [],
     campaigns: [],
     feedback: [],
+    documents: [],
   };
 }
 

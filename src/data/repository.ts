@@ -31,6 +31,13 @@ export interface DataRepository {
   replaceAll(db: Database): Promise<void>;
   /** Calls back when the data was changed elsewhere (e.g. another browser tab). Returns an unsubscribe function. */
   subscribe?(onExternalChange: () => void): () => void;
+
+  /** Document files (PDF, Word), kept apart from the records because they're large. */
+  saveFile(id: string, file: Blob): Promise<void>;
+  getFile(id: string): Promise<Blob | null>;
+  removeFile(id: string): Promise<void>;
+  /** Removes stored files that no document record uses any more. */
+  pruneFiles(keepIds: string[]): Promise<void>;
 }
 
 export interface BulkWrite {
@@ -39,5 +46,5 @@ export interface BulkWrite {
 }
 
 export function emptyDatabase(): Database {
-  return { schemaVersion: SCHEMA_VERSION, companies: [], contacts: [], activities: [], tasks: [], applications: [], briefs: [], campaigns: [], feedback: [] };
+  return { schemaVersion: SCHEMA_VERSION, companies: [], contacts: [], activities: [], tasks: [], applications: [], briefs: [], campaigns: [], feedback: [], documents: [] };
 }

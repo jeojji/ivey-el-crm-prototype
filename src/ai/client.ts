@@ -1,7 +1,7 @@
 // Browser side of local AI. Talks only to this app's own local backend (/local-ai/*), never to
 // any other server. In the GitHub Pages demo (VITE_DEMO_MODE=true) no request is ever made.
-import { MalformedResponseError, validateExtraction, type EmailInput, type ExtractResponse, type StatusResponse } from './extraction';
-import { validateBrief, type BriefRequest, type BriefResponse } from './brief';
+import { MalformedResponseError, asDocumentResult, validateExtraction, type EmailInput, type ExtractResponse, type StatusResponse } from './extraction';
+import { validateBrief, validateDocumentSummary, type BriefRequest, type BriefResponse, type DocumentSummaryRequest, type DocumentSummaryResponse } from './brief';
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 const CLIENT_TIMEOUT_MS = 150_000;
@@ -53,7 +53,8 @@ export async function extractEmail(input: EmailInput, cancel: AbortSignal): Prom
   if (!data.ok) return data;
   // Defence in depth: check the answer again against the email in the browser.
   try {
-    const again = validateExtraction(data.extraction, input.originalText);
+    const checked = validateExtraction(data.extraction, input.originalText);
+    const again = input.sourceKind === 'document' ? asDocumentResult(checked) : checked;
     return { ...data, extraction: again.extraction, warnings: [...new Set([...data.warnings, ...again.warnings])] };
   } catch (err) {
     return { ok: false, code: 'malformed', message: err instanceof MalformedResponseError ? err.message : 'The answer couldn’t be checked.' };
@@ -85,6 +86,34 @@ export async function generateBrief(req: BriefRequest, cancel: AbortSignal): Pro
     const again = validateBrief(data.content, req.sources);
     const checks = [...new Set([...(data.content.suggestionChecks ?? []), ...(again.content.suggestionChecks ?? [])])];
     return { ...data, content: { ...again.content, suggestionChecks: checks }, warnings: [...new Set([...data.warnings, ...again.warnings])], flaggedSources: again.flaggedSources };
+  } catch (err) {
+    return { ok: false, code: 'malformed', message: err instanceof MalformedResponseError ? err.message : 'The answer couldn’t be checked.' };
+  }
+}
+
+/** Asks the local backend to summarize a document's text, then re-checks every quote in the browser. */
+export async function summarizeDocument(req: DocumentSummaryRequest, cancel: AbortSignal): Promise<DocumentSummaryResponse> {
+  if (DEMO_MODE) return { ok: false, code: 'unavailable', message: 'Local AI isn’t available in the online demo.' };
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(BRIEF_CLIENT_TIMEOUT_MS)]);
+  let res: Response;
+  try {
+    res = await fetch('/local-ai/document-summary', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(req), signal });
+  } catch (err) {
+    if (cancel.aborted) return { ok: false, code: 'error', message: 'Cancelled.' };
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) return { ok: false, code: 'timeout', message: 'No answer from the local model in time. Try again.' };
+    return { ok: false, code: 'unavailable', message: 'The local AI backend isn’t reachable.' };
+  }
+  let data: DocumentSummaryResponse;
+  try {
+    data = (await res.json()) as DocumentSummaryResponse;
+  } catch {
+    return { ok: false, code: 'malformed', message: 'The local AI backend sent an unreadable answer.' };
+  }
+  if (!data.ok) return data;
+  try {
+    const again = validateDocumentSummary(data.content, req.sources);
+    const { summary, commitments, outstandingQuestions, missingInformation } = again.content;
+    return { ...data, content: { summary, commitments, outstandingQuestions, missingInformation }, warnings: [...new Set([...data.warnings, ...again.warnings])], flaggedSources: again.flaggedSources };
   } catch (err) {
     return { ok: false, code: 'malformed', message: err instanceof MalformedResponseError ? err.message : 'The answer couldn’t be checked.' };
   }

@@ -6,6 +6,8 @@ import { downloadTextFile, timestampForFilename } from '../lib/download';
 import { useToast } from './ToastContext';
 import { createId } from '../lib/id';
 import { DO_NOT_CONTACT } from '../lib/options';
+import { base64ToBlob } from '../data/fileStore';
+import type { BackupFiles } from '../data/backup';
 import { fillTemplate, templateValues } from '../lib/campaigns';
 import type {
   Activity,
@@ -20,6 +22,7 @@ import type {
   Contact,
   ContactInput,
   Database,
+  DocumentRecord,
   Task,
   TaskInput,
 } from '../types';
@@ -94,8 +97,18 @@ interface DataContextValue extends Database {
 
   /** Saves several new/updated records in one all-or-nothing write (CSV import, email intake). */
   saveBatch(batch: BulkWrite): Promise<void>;
-  /** Replaces everything with a validated backup. */
-  restoreBackup(db: Database): Promise<void>;
+  /**
+   * Saves a document's file, then the batch (which must create the document record with id `fileId`).
+   * If the batch fails, the file is removed again, so nothing is half-saved.
+   */
+  saveBatchWithFile(batch: BulkWrite, fileId: string, file: Blob): Promise<void>;
+  /** The stored file of a document, or null if it isn't in this browser. */
+  getDocumentFile(id: string): Promise<Blob | null>;
+  /** Notes and the AI summary only: the file and the text read from it never change. */
+  updateDocument(id: string, changes: Partial<Pick<DocumentRecord, 'notes' | 'summary'>>): Promise<void>;
+  deleteDocument(id: string): Promise<void>;
+  /** Replaces everything with a validated backup (and the document files it carries). */
+  restoreBackup(db: Database, files?: BackupFiles): Promise<void>;
 
   resetToSampleData(): Promise<void>;
   clearAllData(): Promise<void>;
@@ -195,9 +208,10 @@ export function DataProvider({ repository, children }: { repository: DataReposit
           db.activities.some((a) => a.companyId === id) ||
           db.tasks.some((t) => t.companyId === id) ||
           db.applications.some((a) => a.companyId === id) ||
-          db.feedback.some((f) => f.companyId === id);
+          db.feedback.some((f) => f.companyId === id) ||
+          db.documents.some((d) => d.companyId === id);
         if (linked) {
-          throw new Error('This company still has linked contacts, applications, activities or follow-ups. Remove or reassign them first.');
+          throw new Error('This company still has linked contacts, applications, documents, activities or follow-ups. Remove or reassign them first.');
         }
         await repository.remove('companies', id);
         await refresh();
@@ -291,6 +305,10 @@ export function DataProvider({ repository, children }: { repository: DataReposit
         // Feedback stays with the company (it keeps the project's title in applicationLabel).
         for (const f of db.feedback.filter((f) => f.applicationId === id)) {
           await repository.update('feedback', f.id, { applicationId: null });
+        }
+        // Documents stay with the company (and keep their file and text).
+        for (const d of db.documents.filter((d) => d.applicationId === id)) {
+          await repository.update('documents', d.id, { applicationId: null });
         }
         // Activities and follow-ups are relationship history: keep them, just remove the link.
         for (const a of db.activities.filter((a) => a.applicationId === id)) {
@@ -500,17 +518,52 @@ export function DataProvider({ repository, children }: { repository: DataReposit
         await repository.bulkWrite(batch);
         await refresh();
       },
-      async restoreBackup(backup) {
+      async saveBatchWithFile(batch, fileId, file) {
+        if (!(batch.creates.documents ?? []).some((d) => d.id === fileId)) throw new Error('The document record is missing. Nothing was saved.');
+        await repository.saveFile(fileId, file);
+        try {
+          await repository.bulkWrite(batch);
+        } catch (err) {
+          await repository.removeFile(fileId).catch(() => undefined);
+          throw err;
+        }
+        await refresh();
+      },
+      getDocumentFile(id) {
+        return repository.getFile(id);
+      },
+      async updateDocument(id, changes) {
+        // Only these two fields can change; the file, its text and its fingerprint are kept as added.
+        const safe: Partial<Pick<DocumentRecord, 'notes' | 'summary'>> = {};
+        if (changes.notes !== undefined) safe.notes = changes.notes;
+        if (changes.summary !== undefined) safe.summary = changes.summary;
+        await repository.update('documents', id, safe);
+        await refresh();
+      },
+      async deleteDocument(id) {
+        await repository.remove('documents', id);
+        await repository.removeFile(id).catch(() => undefined);
+        await refresh();
+      },
+      async restoreBackup(backup, files = {}) {
+        // Files first: if one can't be stored, the current data is left as it was.
+        for (const d of backup.documents ?? []) {
+          const f = files[d.id];
+          if (f) await repository.saveFile(d.id, base64ToBlob(f.base64, f.mimeType || d.mimeType));
+        }
         await repository.replaceAll(backup);
+        await repository.pruneFiles((backup.documents ?? []).map((d) => d.id)).catch(() => undefined);
         await refresh();
       },
 
       async resetToSampleData() {
         await repository.replaceAll(createSampleDatabase());
+        await repository.pruneFiles([]).catch(() => undefined);
         await refresh();
       },
       async clearAllData() {
         await repository.replaceAll(emptyDatabase());
+        await repository.pruneFiles([]).catch(() => undefined);
         await refresh();
       },
     };

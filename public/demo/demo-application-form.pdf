@@ -1,0 +1,73 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Length 538 >>
+stream
+BT /F1 11 Tf 14 TL 60 760 Td
+(EXPERIENTIAL LEARNING PROJECT APPLICATION) Tj T*
+(Fictional demo document: all names, organizations, emails and phone numbers are invented.) Tj T*
+() Tj T*
+(Organization name: Copperfield Renewables) Tj T*
+(Contact person: Priya Raman) Tj T*
+(Title: Head of Operations Strategy) Tj T*
+(Email: priya.raman@copperfield.example) Tj T*
+(Phone: 519-555-0147) Tj T*
+() Tj T*
+(Project title: Battery storage site selection model) Tj T*
+(Type of project: MBA field project) Tj T*
+(Preferred term: Fall 2027) Tj T*
+ET
+endstream
+endobj
+3 0 obj
+<< /Length 753 >>
+stream
+BT /F1 11 Tf 14 TL 60 760 Td
+(Project description) Tj T*
+(Copperfield Renewables is planning ten new battery storage sites in Ontario. We would) Tj T*
+(like a student team to build a model that ranks candidate sites by grid connection) Tj T*
+(cost, land cost and expected demand.) Tj T*
+() Tj T*
+(Deliverables) Tj T*
+(- A ranking model in Excel or Python) Tj T*
+(- A final presentation to our leadership team) Tj T*
+() Tj T*
+(Data and resources) Tj T*
+(We will provide five years of anonymized site cost data and a weekly check-in with) Tj T*
+(our operations analyst.) Tj T*
+() Tj T*
+(Open questions) Tj T*
+(The size of the student team is still to be confirmed. We have not yet decided) Tj T*
+(whether a confidentiality agreement is required.) Tj T*
+ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> /Contents 2 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+6 0 obj
+<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>
+endobj
+7 0 obj
+<< /Type /Catalog /Pages 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000106 00000 n 
+0000000695 00000 n 
+0000001499 00000 n 
+0000001625 00000 n 
+0000001751 00000 n 
+0000001814 00000 n 
+trailer
+<< /Size 8 /Root 7 0 R >>
+startxref
+1863
+%%EOF

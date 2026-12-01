@@ -42,7 +42,7 @@ export function ImportExportPage() {
     setConfirmRestore(false);
     if (!restore?.check.ok) return;
     try {
-      await data.restoreBackup(restore.check.db);
+      await data.restoreBackup(restore.check.db, restore.check.files);
       notify(`Backup restored from ${restore.fileName}.`);
       setRestore(null);
     } catch (err) {
@@ -50,7 +50,7 @@ export function ImportExportPage() {
     }
   }
 
-  const current = { companies: data.companies.length, contacts: data.contacts.length, applications: data.applications.length, activities: data.activities.length, tasks: data.tasks.length, campaigns: data.campaigns.length, feedback: data.feedback.length };
+  const current = { companies: data.companies.length, contacts: data.contacts.length, applications: data.applications.length, activities: data.activities.length, tasks: data.tasks.length, campaigns: data.campaigns.length, feedback: data.feedback.length, documents: data.documents.length };
 
   return (
     <>
@@ -61,14 +61,16 @@ export function ImportExportPage() {
 
       <Card title="Fictional demo files" className="mb-6">
         <p className="text-sm text-neutral-700">
-          Made-up companies, contacts and an application email in Lauren's template format, for trying the import and
-          “Add email” workflows. Nothing in them is real.
+          Made-up companies, contacts, an application email and an application form in Lauren's template format, for trying
+          the import, “Add email” and “New application from a document” workflows. Nothing in them is real.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[
             ['demo-accounts.csv', 'Demo companies (CSV)'],
             ['demo-contacts.csv', 'Demo contacts (CSV)'],
             ['demo-application-email.txt', 'Demo application email (text)'],
+            ['demo-application-form.docx', 'Demo application form (Word)'],
+            ['demo-application-form.pdf', 'Demo application form (PDF)'],
           ].map(([file, label]) => (
             <a key={file} href={`./demo/${file}`} download={file} className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-800 shadow-xs hover:bg-neutral-50">
               <Icon name="download" className="h-4 w-4" />
@@ -130,7 +132,7 @@ export function ImportExportPage() {
                   <tr><th scope="col" className="py-1 font-medium"></th><th scope="col" className="py-1 font-medium">Now</th><th scope="col" className="py-1 font-medium">In backup</th></tr>
                 </thead>
                 <tbody className="text-neutral-800 tabular-nums">
-                  {(['companies', 'contacts', 'applications', 'activities', 'tasks', 'campaigns', 'feedback'] as const).map((k) => (
+                  {(['companies', 'contacts', 'applications', 'activities', 'tasks', 'campaigns', 'feedback', 'documents'] as const).map((k) => (
                     <tr key={k} className="border-t border-neutral-100">
                       <td className="py-1 capitalize">{k === 'tasks' ? 'Follow-ups' : k}</td>
                       <td className="py-1">{current[k]}</td>

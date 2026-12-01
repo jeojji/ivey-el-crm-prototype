@@ -18,6 +18,8 @@ import { BriefPage } from './pages/BriefPage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { CampaignDetailPage } from './pages/CampaignDetailPage';
 import { AboutPage } from './pages/AboutPage';
+import { DocumentIntakePage } from './pages/DocumentIntakePage';
+import { DocumentPage } from './pages/DocumentPage';
 
 export default function App() {
   return (
@@ -29,7 +31,10 @@ export default function App() {
         <Route path="contacts" element={<ContactsPage />} />
         <Route path="contacts/:id" element={<ContactDetailPage />} />
         <Route path="applications" element={<ApplicationsPage />} />
+        <Route path="applications/new-from-document" element={<DocumentIntakePage />} />
         <Route path="applications/:id" element={<ApplicationDetailPage />} />
+        <Route path="documents/new" element={<DocumentIntakePage />} />
+        <Route path="documents/:id" element={<DocumentPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="emails/new" element={<EmailIntakePage />} />
         <Route path="emails/:id" element={<EmailDetailPage />} />

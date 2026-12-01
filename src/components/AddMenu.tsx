@@ -22,6 +22,15 @@ export function emailIntakeLink(ctx: { companyId?: string | null; contactId?: st
   return `/emails/new${s ? `?${s}` : ''}`;
 }
 
+/** Link to start a new application from a PDF or Word document, carrying the company/contact it was started from. */
+export function documentIntakeLink(ctx: { companyId?: string | null; contactId?: string | null }) {
+  const q = new URLSearchParams();
+  if (ctx.companyId) q.set('company', ctx.companyId);
+  if (ctx.contactId) q.set('contact', ctx.contactId);
+  const s = q.toString();
+  return `/applications/new-from-document${s ? `?${s}` : ''}`;
+}
+
 /**
  * The one "+ Add" menu used in every page header. Opened from a record, it prefills that record's
  * company, contact and application in whatever is added, and stays on the record after saving.
@@ -57,6 +66,7 @@ export function AddMenu({ companyId, contactId, applicationId }: { companyId?: s
               { label: 'Email', description: 'Paste an email and link it', icon: 'mail', onSelect: () => navigate(emailIntakeLink(ctx)) },
               { label: 'Call or note', icon: 'phone', onSelect: () => setOpen('call') },
               { label: 'Meeting notes', description: 'For a meeting that has happened', icon: 'note', onSelect: () => setOpen('meetingNotes') },
+              ...(app ? [{ label: 'Document', description: 'Attach a PDF or Word file to this application', icon: 'file' as const, onSelect: () => navigate(`/documents/new?application=${app.id}`) }] : []),
             ],
           },
           {
@@ -72,6 +82,7 @@ export function AddMenu({ companyId, contactId, applicationId }: { companyId?: s
               { label: 'Company', icon: 'building', onSelect: () => setOpen('company') },
               { label: 'Contact', icon: 'users', onSelect: () => setOpen('contact') },
               { label: 'Application', icon: 'briefcase', onSelect: () => setOpen('application') },
+              { label: 'Application from document', description: 'Start from a PDF or Word form', icon: 'file', onSelect: () => navigate(documentIntakeLink(ctx)) },
             ],
           },
         ]}

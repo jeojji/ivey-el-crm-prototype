@@ -266,6 +266,51 @@ export interface Feedback {
   updatedAt: string;
 }
 
+/** A document (e.g. a partner's application form) whose text was read when it was added. */
+export interface DocumentSummary {
+  model: string;
+  generatedAt: string;
+  durationMs: number;
+  /** Facts with verified quotes from the document (summary, commitments, open questions) and missing information. */
+  content: Pick<BriefContent, 'summary' | 'commitments' | 'outstandingQuestions' | 'missingInformation'>;
+  /** Facts the checks removed, explained. */
+  warnings: string[];
+  /** Parts of the document (S-ids) containing text that looks like instructions to an AI. */
+  flaggedSources: string[];
+  /** How much of the text the model read: parts S1…Sn and the number of characters. */
+  partsRead: number;
+  partsTotal: number;
+  charsRead: number;
+}
+
+export interface DocumentRecord {
+  id: ID;
+  /** The application it belongs to (null if that application was deleted). */
+  applicationId: ID | null;
+  /** The company at the time it was added, so it stays on the company if the application is deleted. */
+  companyId: ID | null;
+  fileName: string;
+  mimeType: string;
+  /** 'pdf' | 'docx' */
+  fileKind: string;
+  sizeBytes: number;
+  /** SHA-256 of the file, used to flag the same file being added twice. */
+  fileHash: string;
+  pageCount: number | null;
+  /** The text read from the file when it was added. Never edited. */
+  extractedText: string;
+  /** 'ok' | 'no-text' (e.g. a scanned PDF) | 'failed' */
+  textStatus: string;
+  /** Lauren's own notes about the document, editable. */
+  notes: string;
+  /** Present when local AI suggested application details from this document, which Lauren reviewed. */
+  aiAssist?: { model: string; extractedAt: string; appliedFields: string[] };
+  /** Optional local-AI summary with verified quotes. */
+  summary?: DocumentSummary | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const SCHEMA_VERSION = 3;
 
 export interface Database {
@@ -280,6 +325,8 @@ export interface Database {
   /** Same: optional lists added later; read as empty when absent. */
   campaigns: Campaign[];
   feedback: Feedback[];
+  /** Metadata and text of uploaded documents. The files themselves are kept in separate browser storage. */
+  documents: DocumentRecord[];
 }
 
 export type EntityMap = {
@@ -291,6 +338,7 @@ export type EntityMap = {
   briefs: Brief;
   campaigns: Campaign;
   feedback: Feedback;
+  documents: DocumentRecord;
 };
 export type CollectionName = keyof EntityMap;
 export type EntityInput<K extends CollectionName> = Omit<EntityMap[K], 'id' | 'createdAt' | 'updatedAt'>;

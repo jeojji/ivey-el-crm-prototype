@@ -3,7 +3,14 @@ import { ACTIVITY_TYPES, SCHEMA_VERSION, type Database } from '../types';
 import { isV1Database, isV2Database, upgradeToCurrent } from './migrations';
 
 export type BackupCheck =
-  | { ok: true; db: Database; fromVersion: number; counts: Record<'companies' | 'contacts' | 'activities' | 'tasks' | 'applications' | 'briefs' | 'campaigns' | 'feedback', number> }
+  | {
+      ok: true;
+      db: Database;
+      /** Document files carried in the backup (base64), by document id. */
+      files: BackupFiles;
+      fromVersion: number;
+      counts: Record<'companies' | 'contacts' | 'activities' | 'tasks' | 'applications' | 'briefs' | 'campaigns' | 'feedback' | 'documents', number>;
+    }
   | { ok: false; errors: string[] };
 
 const isStr = (v: unknown) => typeof v === 'string';
@@ -122,6 +129,19 @@ const FEEDBACK: Rule[] = [
   ['flags', (v) => Array.isArray(v) && v.every((f) => f && isStr(f.flag) && isTimestamp(f.flaggedAt)), 'a list of flags'],
 ];
 
+// Documents may outlive their application (applicationId null); their company link is checked.
+const DOCUMENT: Rule[] = [
+  ...BASE,
+  ['applicationId', isStrOrNull, 'an application id or null'],
+  ['companyId', isStrOrNull, 'a company id or null'],
+  ...(['fileName', 'mimeType', 'fileKind', 'fileHash', 'extractedText', 'textStatus', 'notes'].map((f) => [f, isStr, 'text']) as Rule[]),
+  ['sizeBytes', (v) => Number.isInteger(v) && (v as number) >= 0, 'a file size'],
+  ['pageCount', (v) => v === null || Number.isInteger(v), 'a page count or null'],
+  ['summary', (v) => v === undefined || v === null || (!!v && typeof v === 'object' && !!(v as Record<string, unknown>).content), 'a summary or nothing'],
+];
+
+export type BackupFiles = Record<string, { mimeType: string; base64: string }>;
+
 const MAX_ERRORS = 15;
 
 export function checkBackup(text: string): BackupCheck {
@@ -139,7 +159,20 @@ export function checkBackup(text: string): BackupCheck {
   }
   const db = parsed as Record<string, unknown>;
   // Backups made before these optional lists existed have none.
-  if (db && typeof db === 'object') for (const k of ['briefs', 'campaigns', 'feedback']) if (db[k] === undefined) db[k] = [];
+  if (db && typeof db === 'object') for (const k of ['briefs', 'campaigns', 'feedback', 'documents']) if (db[k] === undefined) db[k] = [];
+  // Document files are carried beside the records, never stored with them.
+  let files: BackupFiles = {};
+  if (db && typeof db === 'object' && 'documentFiles' in db) {
+    const raw = db.documentFiles;
+    delete db.documentFiles;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      files = Object.fromEntries(
+        Object.entries(raw as Record<string, unknown>).filter(
+          ([, f]) => !!f && typeof f === 'object' && isStr((f as Record<string, unknown>).mimeType) && isStr((f as Record<string, unknown>).base64),
+        ),
+      ) as BackupFiles;
+    }
+  }
   if (!db || typeof db !== 'object' || db.schemaVersion !== SCHEMA_VERSION) {
     return { ok: false, errors: ["This doesn't look like a workspace backup (missing or unsupported schemaVersion)."] };
   }
@@ -155,6 +188,7 @@ export function checkBackup(text: string): BackupCheck {
     ['briefs', 'Brief', BRIEF],
     ['campaigns', 'Campaign', CAMPAIGN],
     ['feedback', 'Feedback', FEEDBACK],
+    ['documents', 'Document', DOCUMENT],
   ];
   const ids: Record<string, Set<string>> = {};
 
@@ -194,6 +228,10 @@ export function checkBackup(text: string): BackupCheck {
   }
   // Feedback must point at an existing company (flags are about the company); its application may have been deleted.
   records('feedback').forEach((f) => link('Feedback', f, 'company', ids.companies));
+  records('documents').forEach((d) => {
+    link('Document', d, 'company', ids.companies);
+    link('Document', d, 'application', ids.applications);
+  });
   records('applications').forEach((a) => {
     link('Application', a, 'company', ids.companies);
     link('Application', { ...a, contactId: a.primaryContactId }, 'contact', ids.contacts);
@@ -207,7 +245,8 @@ export function checkBackup(text: string): BackupCheck {
   return {
     ok: true,
     db: d,
+    files,
     fromVersion,
-    counts: { companies: d.companies.length, contacts: d.contacts.length, activities: d.activities.length, tasks: d.tasks.length, applications: d.applications.length, briefs: d.briefs.length, campaigns: d.campaigns.length, feedback: d.feedback.length },
+    counts: { companies: d.companies.length, contacts: d.contacts.length, activities: d.activities.length, tasks: d.tasks.length, applications: d.applications.length, briefs: d.briefs.length, campaigns: d.campaigns.length, feedback: d.feedback.length, documents: d.documents.length },
   };
 }

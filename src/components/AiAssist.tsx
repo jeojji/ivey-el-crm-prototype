@@ -1,4 +1,4 @@
-// "Suggest details with local AI" panel for the Add email form. Suggestions are proposals only:
+// "Suggest details with local AI" panel for the Add email form and for starting an application from a document. Suggestions are proposals only:
 // each is editable, shows the email excerpt it came from, and is copied into the form only when
 // Lauren clicks Apply. Nothing is saved from here.
 import { useEffect, useRef, useState } from 'react';
@@ -84,6 +84,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
   }
 
   const canRun = input.originalText.trim().length > 0;
+  const noun = input.sourceKind === 'document' ? 'document' : 'email';
 
   return (
     <section className="rounded-lg border border-neutral-200 bg-neutral-50/60 p-4 lg:col-span-2" aria-labelledby="ai-assist-title">
@@ -94,7 +95,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
           </h3>
           <p className="mt-0.5 text-xs text-neutral-600">
             {availability.state === 'checking' && 'Checking for a local model…'}
-            {availability.state === 'available' && <>Runs on this computer with <strong className="font-semibold">{availability.model}</strong>. The email never leaves this computer. Suggestions are proposals: check each one.</>}
+            {availability.state === 'available' && <>Runs on this computer with <strong className="font-semibold">{availability.model}</strong>. The {noun} never leaves this computer. Suggestions are proposals: check each one.</>}
             {availability.state === 'demo' && 'Not available in the online demo. Local AI only runs on a computer set up with Ollama (see the setup guide). Fill in the details by hand.'}
             {availability.state === 'unavailable' && <>Local AI is unavailable: {availability.reason} You can fill in the details by hand.</>}
           </p>
@@ -111,7 +112,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
 
       {run.state === 'running' && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2 text-sm text-neutral-700 ring-1 ring-neutral-200" role="status">
-          <span>Reading the email on this computer… {elapsed}s {elapsed > 20 && '(the first run can take longer while the model loads)'}</span>
+          <span>Reading the {noun} on this computer… {elapsed}s {elapsed > 20 && '(the first run can take longer while the model loads)'}</span>
           <Button size="sm" variant="secondary" onClick={() => { cancelRef.current?.abort(); setRun({ state: 'idle' }); }}>Cancel</Button>
         </div>
       )}
@@ -127,8 +128,8 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
         <div className="mt-4 space-y-4">
           {run.extraction.suspiciousInstructions.length > 0 && (
             <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
-              <p className="flex items-center gap-2 font-semibold"><Icon name="alert" className="h-4 w-4 text-amber-700" />This email contains text that looks like instructions to an AI</p>
-              <p className="mt-0.5 text-xs">It was treated as part of the email, not followed, and nothing below was taken from it:</p>
+              <p className="flex items-center gap-2 font-semibold"><Icon name="alert" className="h-4 w-4 text-amber-700" />This {noun} contains text that looks like instructions to an AI</p>
+              <p className="mt-0.5 text-xs">It was treated as part of the {noun}, not followed, and nothing below was taken from it:</p>
               <ul className="mt-1 list-disc pl-5 text-xs">
                 {run.extraction.suspiciousInstructions.map((q) => <li key={q}>“{q}”</li>)}
               </ul>
@@ -146,13 +147,13 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {run.extraction.isForwarded && (
+                {run.extraction.isForwarded && noun === 'email' && (
                   <tr>
                     <td className="px-3 py-2.5 align-top"><input type="checkbox" aria-label="Use: forwarded" checked={!!use.forwarded} onChange={(e) => setUse((u) => ({ ...u, forwarded: e.target.checked }))} className="h-4 w-4 accent-ivey-700" /></td>
                     <td className="px-3 py-2.5 align-top font-medium text-neutral-900">Forwarded email</td>
                     <td className="px-3 py-2.5 text-neutral-700">
                       Mark as forwarded. The contact below is the original sender.
-                      <Evidence text={run.extraction.forwardedEvidence} />
+                      <Evidence text={run.extraction.forwardedEvidence} noun={noun} />
                     </td>
                   </tr>
                 )}
@@ -175,7 +176,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
                       <td className="px-3 py-2.5 align-top font-medium text-neutral-900">{FIELD_LABELS[k]}</td>
                       <td className="px-3 py-2.5">
                         {control}
-                        {ev ? <Evidence text={ev} /> : !values[k] && <p className="mt-1 text-xs text-neutral-500">Not stated in the email. Left blank.</p>}
+                        {ev ? <Evidence text={ev} noun={noun} /> : !values[k] && <p className="mt-1 text-xs text-neutral-500">Not stated in the {noun}. Left blank.</p>}
                       </td>
                     </tr>
                   );
@@ -206,7 +207,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-neutral-500">
-              {run.model} · {(run.durationMs / 1000).toFixed(1)}s{run.truncated ? ' · long email: only the first part was read' : ''}. Applying fills the form only. You'll still choose records and confirm before anything is saved.
+              {run.model} · {(run.durationMs / 1000).toFixed(1)}s{run.truncated ? ` · long ${noun}: only the first part was read` : ''}. Applying fills the form only. You'll still choose records and confirm before anything is saved.
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="ghost" onClick={() => setRun({ state: 'idle' })}>Discard suggestions</Button>
@@ -222,11 +223,11 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
   );
 }
 
-function Evidence({ text }: { text: string }) {
+function Evidence({ text, noun }: { text: string; noun: string }) {
   if (!text) return null;
   return (
     <p className="mt-1 text-xs text-neutral-600">
-      <span className="font-medium text-neutral-500">From the email: </span>
+      <span className="font-medium text-neutral-500">From the {noun}: </span>
       <q className="rounded bg-sky-50 px-1 text-sky-950">{text}</q>
     </p>
   );
