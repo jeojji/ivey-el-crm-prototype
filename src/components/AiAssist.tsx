@@ -1,4 +1,4 @@
-// "Suggest details with local AI" panel for the Add email form and for starting an application from a document. Suggestions are proposals only:
+// "Suggest details with AI" panel for the Add email form and for starting an application from a document. Suggestions are proposals only:
 // each is editable, shows the email excerpt it came from, and is copied into the form only when
 // Lauren clicks Apply. Nothing is saved from here.
 import { useEffect, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { FIELD_KEYS, FIELD_LABELS, type EmailInput, type Extraction, type FieldK
 import { APPLICATION_PROJECT_TYPES, TERM_SEASONS } from '../lib/options';
 import { Badge, Button, inputClass } from './ui';
 import { Icon } from './Icon';
+import { AiWhere, aiName, readingText } from './aiStatus';
 
 export interface AiApply {
   contactName?: string;
@@ -91,18 +92,15 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 id="ai-assist-title" className="flex items-center gap-2 text-sm font-semibold text-neutral-950">
-            Local AI suggestions <Badge>optional</Badge>
+            AI suggestions <Badge>optional</Badge>
           </h3>
           <p className="mt-0.5 text-xs text-neutral-600">
-            {availability.state === 'checking' && 'Checking for a local model…'}
-            {availability.state === 'available' && <>Runs on this computer with <strong className="font-semibold">{availability.model}</strong>. The {noun} never leaves this computer. Suggestions are proposals: check each one.</>}
-            {availability.state === 'demo' && 'Not available in the online demo. Local AI only runs on a computer set up with Ollama (see the setup guide). Fill in the details by hand.'}
-            {availability.state === 'unavailable' && <>Local AI is unavailable: {availability.reason} You can fill in the details by hand.</>}
+            <AiWhere availability={availability} noun={noun} demoText="Not available in the online demo. AI only runs on Lauren's installation (local model or Copilot). Fill in the details by hand." />
           </p>
         </div>
         {availability.state === 'available' && run.state !== 'running' && (
           <Button variant="secondary" icon="activity" onClick={start} disabled={!canRun}>
-            {run.state === 'result' ? 'Suggest again' : 'Suggest details with local AI'}
+            {run.state === 'result' ? 'Suggest again' : `Suggest details with ${aiName(availability)}`}
           </Button>
         )}
         {availability.state === 'unavailable' && (
@@ -112,7 +110,7 @@ export function AiAssist({ input, onApply }: { input: EmailInput; onApply: (a: A
 
       {run.state === 'running' && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-white px-3 py-2 text-sm text-neutral-700 ring-1 ring-neutral-200" role="status">
-          <span>Reading the {noun} on this computer… {elapsed}s {elapsed > 20 && '(the first run can take longer while the model loads)'}</span>
+          <span>{readingText(availability, `the ${noun}`)} {elapsed}s {elapsed > 20 && availability.state === 'available' && availability.provider === 'local' && '(the first run can take longer while the model loads)'}</span>
           <Button size="sm" variant="secondary" onClick={() => { cancelRef.current?.abort(); setRun({ state: 'idle' }); }}>Cancel</Button>
         </div>
       )}

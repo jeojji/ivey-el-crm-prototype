@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from '../lib/dates';
 import { ACCEPTED_FILES, MAX_FILE_BYTES, TEXT_STATUS_LABELS, formatBytes } from '../lib/documents';
 import { Badge } from './ui';
 import { Icon } from './Icon';
+import { madeWhere } from './aiStatus';
 
 export function fileKindLabel(kind: string): string {
   return kind === 'pdf' ? 'PDF' : kind === 'docx' ? 'Word' : kind.toUpperCase();
@@ -85,7 +86,7 @@ export function FilePicker({ onFile, disabled }: { onFile: (f: File) => void; di
           }}
         />
       </label>
-      <p className="text-xs text-neutral-500">Up to {formatBytes(MAX_FILE_BYTES)}. The file is read on this computer and saved in this browser only. Nothing is uploaded.</p>
+      <p className="text-xs text-neutral-500">Up to {formatBytes(MAX_FILE_BYTES)}. The file is read on this computer and saved in this browser only. The file itself is never uploaded.</p>
     </div>
   );
 }
@@ -138,7 +139,7 @@ export function DocumentSummaryView({ summary }: { summary: DocumentSummary }) {
         </details>
       )}
       <p className="text-xs text-neutral-500">
-        Made by {summary.model} on this computer, {formatDateTime(summary.generatedAt)} ({(summary.durationMs / 1000).toFixed(0)}s).{' '}
+        Made {madeWhere(summary.model)}, {formatDateTime(summary.generatedAt)} ({(summary.durationMs / 1000).toFixed(0)}s).{' '}
         {summary.partsRead < summary.partsTotal
           ? `Long document: only the first ${summary.partsRead} of ${summary.partsTotal} parts (about ${summary.charsRead.toLocaleString()} characters) were read.`
           : 'The whole text was read.'}{' '}

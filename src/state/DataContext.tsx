@@ -349,7 +349,7 @@ export function DataProvider({ repository, children }: { repository: DataReposit
                 companyId: brief.companyId,
                 contactId: brief.contactId,
                 applicationId: brief.applicationId,
-                notes: 'From a suggested next step in conversation prep (local AI); wording and due date confirmed by you.',
+                notes: 'From a suggested next step in conversation prep (AI); wording and due date confirmed by you.',
                 completedAt: null,
               },
             })),

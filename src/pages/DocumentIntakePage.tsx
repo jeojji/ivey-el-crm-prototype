@@ -1,5 +1,5 @@
 // Start an application from a document (PDF or Word), or attach a document to an existing application.
-// The file is read on this computer. Local AI may suggest details, but Lauren chooses every link and
+// The file is read on this computer. AI may suggest details, but Lauren chooses every link and
 // confirms before anything is saved. The file and all new records are saved together, or not at all.
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -355,7 +355,7 @@ function DocumentIntake({ onReset }: { onReset: () => void }) {
         <PageHeader
           back={{ to: `/applications/${targetApp.id}`, label: targetApp.title }}
           title="Add document"
-          description={`Attach a PDF or Word file to “${targetApp.title}”${companyById.get(targetApp.companyId) ? ` (${companyById.get(targetApp.companyId)!.name})` : ''}. It's kept with the application for reference, and the local AI can summarize it for briefs.`}
+          description={`Attach a PDF or Word file to “${targetApp.title}”${companyById.get(targetApp.companyId) ? ` (${companyById.get(targetApp.companyId)!.name})` : ''}. It's kept with the application for reference, and the AI can summarize it for briefs.`}
         />
         <StepError messages={errors} />
         <Card className="max-w-3xl">
@@ -517,7 +517,7 @@ function DocumentIntake({ onReset }: { onReset: () => void }) {
               <li><span className="text-neutral-500">Company:</span> {companyLabel}{companyChoice === 'new' && <Badge className="ml-2 bg-ivey-50 text-ivey-800 ring-ivey-200">new</Badge>}</li>
               <li><span className="text-neutral-500">Primary contact:</span> {contactLabel || 'None'}{contactChoice === 'new' && <Badge className="ml-2 bg-ivey-50 text-ivey-800 ring-ivey-200">new</Badge>}</li>
               <li><span className="text-neutral-500">Application:</span> {app.title.trim() || '(no title yet)'} · {app.stage}{termLabel({ termSeason: app.termSeason, termYear: app.termYear ? Number(app.termYear) : null }) && ` · ${termLabel({ termSeason: app.termSeason, termYear: app.termYear ? Number(app.termYear) : null })}`}</li>
-              {aiMeta && <li className="text-xs text-neutral-600">Some details were suggested by local AI ({aiMeta.model}) and checked by you.</li>}
+              {aiMeta && <li className="text-xs text-neutral-600">Some details were suggested by AI ({aiMeta.model}) and checked by you.</li>}
             </ul>
             {duplicates.length > 0 && (
               <label className="mt-3 flex items-center gap-2 text-sm text-amber-950"><input type="checkbox" checked={ackDuplicate} onChange={(e) => setAckDuplicate(e.target.checked)} className="h-4 w-4 accent-ivey-700" />This exact file is already saved. Save anyway.</label>

@@ -1,5 +1,6 @@
-// Browser side of local AI. Talks only to this app's own local backend (/local-ai/*), never to
-// any other server. In the GitHub Pages demo (VITE_DEMO_MODE=true) no request is ever made.
+// Browser side of the AI features. Talks only to this app's own local backend (/local-ai/*), never to
+// any other server. The backend uses the provider Lauren chose: the local model, or Microsoft 365
+// Copilot once set up and signed in. In the GitHub Pages demo (VITE_DEMO_MODE=true) no request is ever made.
 import { MalformedResponseError, asDocumentResult, validateExtraction, type EmailInput, type ExtractResponse, type StatusResponse } from './extraction';
 import { validateBrief, validateDocumentSummary, type BriefRequest, type BriefResponse, type DocumentSummaryRequest, type DocumentSummaryResponse } from './brief';
 
@@ -9,7 +10,7 @@ const CLIENT_TIMEOUT_MS = 150_000;
 export type AiAvailability =
   | { state: 'checking' }
   | { state: 'demo' }
-  | { state: 'available'; model: string }
+  | { state: 'available'; model: string; provider: 'local' | 'copilot' }
   | { state: 'unavailable'; reason: string };
 
 export async function checkLocalAi(): Promise<AiAvailability> {
@@ -20,7 +21,7 @@ export async function checkLocalAi(): Promise<AiAvailability> {
       return { state: 'unavailable', reason: 'The local AI backend isn’t running here. Start the app with “npm run dev” on the computer that has Ollama.' };
     }
     const s = (await res.json()) as StatusResponse;
-    return s.available ? { state: 'available', model: s.model } : { state: 'unavailable', reason: s.reason ?? 'Local AI is unavailable.' };
+    return s.available ? { state: 'available', model: s.model, provider: s.provider ?? 'local' } : { state: 'unavailable', reason: s.reason ?? 'AI is unavailable.' };
   } catch {
     return { state: 'unavailable', reason: 'The local AI backend isn’t reachable.' };
   }
@@ -118,3 +119,40 @@ export async function summarizeDocument(req: DocumentSummaryRequest, cancel: Abo
     return { ok: false, code: 'malformed', message: err instanceof MalformedResponseError ? err.message : 'The answer couldn’t be checked.' };
   }
 }
+
+// ------------------------------------------------------------------ AI settings (provider, Copilot sign-in)
+
+export interface CopilotState {
+  configured: boolean;
+  signedIn: boolean;
+  account: string;
+  pending: { userCode: string; verificationUri: string; expiresAt: number } | null;
+  error: string | null;
+}
+export interface AiSettings {
+  provider: 'local' | 'copilot';
+  local: StatusResponse;
+  copilot: CopilotState;
+}
+
+async function settingsCall(path: string, body?: unknown): Promise<AiSettings> {
+  if (DEMO_MODE) throw new Error('AI settings aren’t available in the online demo.');
+  let res: Response;
+  try {
+    res = await fetch(path, body === undefined
+      ? { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  } catch {
+    throw new Error('The app’s local AI backend isn’t reachable. Start the app with “npm run dev”.');
+  }
+  if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('The app’s local AI backend isn’t running here. Start the app with “npm run dev”.');
+  const data = (await res.json()) as AiSettings & { ok?: false; message?: string };
+  if (!res.ok || data.ok === false) throw new Error(data.message ?? 'The request failed.');
+  return data;
+}
+
+export const getAiSettings = () => settingsCall('/local-ai/settings');
+export const setAiProvider = (provider: 'local' | 'copilot') => settingsCall('/local-ai/settings', { provider });
+export const startCopilotSignIn = () => settingsCall('/local-ai/copilot/sign-in', {});
+export const cancelCopilotSignIn = () => settingsCall('/local-ai/copilot/cancel', {});
+export const signOutCopilot = () => settingsCall('/local-ai/copilot/sign-out', {});

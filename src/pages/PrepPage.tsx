@@ -10,6 +10,7 @@ import { DO_NOT_CONTACT } from '../lib/options';
 import { Badge, Button, Card, PageHeader, SelectField } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ActivityTypeIcon } from '../components/ActivityTimeline';
+import { AiWhere, readingText } from '../components/aiStatus';
 
 export function PrepPage() {
   const data = useData();
@@ -158,7 +159,7 @@ export function PrepPage() {
     <>
       <PageHeader
         title="Conversation prep"
-        description="Open a saved relationship brief, or make a new one from your records with the local AI. Facts link to the records they come from. Suggestions are kept separate for you to edit."
+        description="Open a saved relationship brief, or make a new one from your records with the AI. Facts link to the records they come from. Suggestions are kept separate for you to edit."
       />
 
       <div className="max-w-4xl space-y-6">
@@ -323,16 +324,13 @@ export function PrepPage() {
 
           <div className="mt-5 border-t border-neutral-100 pt-4">
             <p className="text-sm text-neutral-700">
-              {availability.state === 'checking' && 'Checking for the local model…'}
-              {availability.state === 'available' && <>Runs on this computer with <strong className="font-semibold">{availability.model}</strong>. Nothing leaves this computer. Usually takes 30–90 seconds.</>}
-              {availability.state === 'demo' && 'Local AI isn’t available in the online demo. Briefs can only be generated on a computer set up with Ollama (see the setup guide).'}
-              {availability.state === 'unavailable' && <>Local AI is unavailable: {availability.reason}</>}
+              <AiWhere availability={availability} noun="selected records'" demoText="AI isn’t available in the online demo. Briefs can only be generated on Lauren's installation (local model or Copilot)." />
             </p>
             {error && <p role="alert" className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-3">
               {running !== null ? (
                 <>
-                  <span role="status" className="text-sm text-neutral-700">Reading {sources.length} records on this computer… {elapsed}s</span>
+                  <span role="status" className="text-sm text-neutral-700">{readingText(availability, `${sources.length} records`)} {elapsed}s</span>
                   <Button variant="secondary" onClick={() => { cancelRef.current?.abort(); setRunning(null); }}>Cancel</Button>
                 </>
               ) : (

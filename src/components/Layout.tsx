@@ -29,6 +29,7 @@ const more: NavEntry[] = [
 ];
 const admin: NavEntry[] = [
   { to: '/import-export', label: 'Import & export', icon: 'upload' },
+  { to: '/ai-settings', label: 'AI settings', icon: 'activity' },
   { to: '/about', label: 'Prototype & data', icon: 'database' },
 ];
 

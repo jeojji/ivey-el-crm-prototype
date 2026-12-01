@@ -227,7 +227,7 @@ export function EmailDetailPage() {
                 {email.forwarded && <Row label="Original sender">{email.originalSender ? party(email.originalSender) : <em className="text-neutral-500">unknown</em>}</Row>}
                 <Row label="Date">{email.dateKnown ? formatDateTime(activity.occurredAt) : <em className="text-neutral-500">unknown</em>}</Row>
                 {email.aiAssist && (
-                  <Row label="Local AI">Suggested {email.aiAssist.appliedFields.length} detail{email.aiAssist.appliedFields.length === 1 ? '' : 's'} with {email.aiAssist.model}, reviewed and confirmed before saving.</Row>
+                  <Row label="AI suggestions">Suggested {email.aiAssist.appliedFields.length} detail{email.aiAssist.appliedFields.length === 1 ? '' : 's'} with {email.aiAssist.model}, reviewed and confirmed before saving.</Row>
                 )}
               </dl>
             </Card>

@@ -1,5 +1,8 @@
 # Local AI setup (optional)
 
+> Faster alternative: Microsoft 365 Copilot, once Ivey IT has set it up. See `SETUP-COPILOT.md`. You choose which one
+> to use on **AI settings** in the app.
+
 "Add email" can **suggest** details from a pasted email: company, contact, project need, project
 type, academic term and missing information. It uses an AI model that runs **entirely on this
 computer** through [Ollama](https://ollama.com). Emails are never sent to a cloud AI service, and

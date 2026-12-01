@@ -14,8 +14,9 @@ Whether the final system complements Salesforce or replaces some of its workflow
 
 ## Hard boundaries
 - **Fictional data only.** Sample companies use `.example` email domains and `555-01xx` phone numbers.
-- **No real integrations yet:** no email, Salesforce or Calendly. **No cloud AI, ever**: the only AI is
-  an optional local model (Ollama on 127.0.0.1) used to *suggest* fields in "Add email" (see below).
+- **No real integrations yet:** no email, Salesforce or Calendly. **AI: two providers only** (decided by the owner
+  2026-12-01, since the app runs on Lauren's laptop): the local model (Ollama on 127.0.0.1, default) and, opt-in,
+  **Microsoft 365 Copilot** in Ivey's tenant (`server/copilot.ts`, `SETUP-COPILOT.md`). No other cloud AI, ever.
 - Label any simulated feature clearly. Never claim an integration is connected.
 - **No nonfunctional buttons.** Don't render a control unless it works. Unbuilt features
   can be described in plain text (e.g. on the "Prototype & data" page), never as dead buttons.
@@ -59,6 +60,9 @@ Setup and limitations for the owner: `SETUP-LOCAL-AI.md`. Architecture:
   saving still goes through the normal review and confirm. Provenance: `email.aiAssist`.
 - Default model `qwen2.5:7b` (4.68 GB). Ollama lives in `~/.local/ollama`; models in `~/.ollama`.
 
+- Providers: `server/localAi.ts` keeps the chosen provider in memory (`/local-ai/settings`, `/local-ai/copilot/*`);
+  `callModel` routes to `CopilotConnector.call` (system prompt + schema + delimited input in one message, JSON pulled out
+  by `extractJson`) or Ollama. Page: `pages/AiSettingsPage.tsx` (`/ai-settings`, sidebar Administration).
 - Briefs: `src/ai/brief.ts` (BRIEF_SCHEMA, BRIEF_SYSTEM_PROMPT, `redactInstructions`, `validateBrief`),
   `src/lib/briefSources.ts` (`buildSources` S1…Sn, `briefFreshness`), backend `POST /local-ai/brief`
   (timeout `LOCAL_AI_BRIEF_TIMEOUT_MS`, default 240 s, num_predict 1800). Both endpoints use num_ctx 16384 so the model isn't reloaded.
@@ -70,7 +74,12 @@ Setup and limitations for the owner: `SETUP-LOCAL-AI.md`. Architecture:
   backend `POST /local-ai/document-summary` (brief timeout, num_predict 1400), parts from `summarySources` (≤ 6 × 3,400 chars).
 
 ### AI rules (don't weaken)
-- Never call a non-local endpoint, and never add a cloud fallback.
+- The only non-local endpoints allowed are Microsoft's, fixed in `server/copilot.ts` (`login.microsoftonline.com`,
+  `graph.microsoft.com/beta/copilot`). Never make them configurable, and never add another AI service.
+- Copilot is opt-in: it needs IT's settings in `.env.local` + Lauren's own sign-in (device code). Tokens stay in
+  server memory, never on disk or in the browser. Web grounding is off on every message.
+- Never switch providers automatically (no fallback either way). The UI must say where text goes (`components/aiStatus.tsx`).
+- Copilot answers go through the same validators as Ollama's (backend and browser). Don't skip them for "a smarter model".
 - The email is data: keep it delimited, keep the system prompt rule, keep `validateExtraction` in
   both the backend and the browser.
 - Unknown = blank. Never infer a company from a domain or a year from relative dates.
@@ -272,7 +281,7 @@ server/
 ## UI conventions (daily-use simplification, 2026-10-20)
 - **Navigation** (`components/Layout.tsx`): Home, Companies, Contacts, Applications, Follow-ups; a collapsible
   **More** (Campaigns, Activity history, Conversation prep; opens itself on those pages); a smaller
-  **Administration** group (Import & export, Prototype & data). Add email is an action, not a destination.
+  **Administration** group (Import & export, AI settings, Prototype & data). Add email is an action, not a destination.
   Never remove or rename a route: old links must keep working.
 - **+ Add** (`components/AddMenu.tsx`): the one creation menu in every page header: Email, Call or note, Meeting
   notes, Schedule meeting, Follow-up, Company, Contact, Application. Pass the page's record
@@ -364,6 +373,9 @@ server/
     all-or-nothing save), documents kept with the application (viewer, download, extracted text, notes),
     local-AI field suggestions and quoted summaries, documents in briefs, files in IndexedDB and in backups.
     Verified: logic 26, browser walkthrough with the real model 50, injection/brief checks with the real model.
+19. **Microsoft 365 Copilot option** ✅ (2026-12-01) AI settings page, opt-in Copilot provider (Chat API preview,
+    device-code sign-in, memory-only tokens), honest "where text goes" wording on every AI feature, SETUP-COPILOT.md for
+    Ivey IT. Verified against a simulated Microsoft service (34 checks) + browser checks; **not yet against a real tenant**.
 17. **Deploy** ✅ Repo https://github.com/jeojji/ivey-el-crm-prototype (public). Live at
    https://jeojji.github.io/ivey-el-crm-prototype/. Every push to `main` rebuilds and
    redeploys via `.github/workflows/deploy.yml` (Pages source: GitHub Actions).

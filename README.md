@@ -48,12 +48,16 @@ local installation with local AI), fictional demo files to import, and the remai
 dependencies for Lauren and Ivey IT.
 
 **Prototype only.** Data is kept in one browser's local storage. It isn't shared, it isn't stored
-securely, and it isn't connected to Salesforce, Outlook, Calendly or any cloud AI.
+securely, and it isn't connected to Salesforce, Outlook or Calendly. The only cloud AI it can use is Microsoft 365 Copilot, and only after Ivey IT sets it up and you sign in (see below).
 
-## Optional: local AI suggestions in "Add email"
+## Optional: AI suggestions, summaries and briefs
 
-See `SETUP-LOCAL-AI.md`. It runs a model on this computer with Ollama, never a cloud AI. The app
-works fully without it.
+Two choices, picked on **AI settings** in the app:
+- **On this computer** (`SETUP-LOCAL-AI.md`): a model run by Ollama. Nothing leaves the computer, but it's slower.
+- **Microsoft 365 Copilot** (`SETUP-COPILOT.md`): faster, but the text it reads is sent to Microsoft (Ivey's
+  account). It needs Ivey IT to register the app and a Copilot licence.
+
+The app works fully without either.
 
 ## Integrations
 

@@ -20,6 +20,7 @@ import { CampaignDetailPage } from './pages/CampaignDetailPage';
 import { AboutPage } from './pages/AboutPage';
 import { DocumentIntakePage } from './pages/DocumentIntakePage';
 import { DocumentPage } from './pages/DocumentPage';
+import { AiSettingsPage } from './pages/AiSettingsPage';
 
 export default function App() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="follow-ups" element={<FollowUpsPage />} />
         <Route path="import-export" element={<ImportExportPage />} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="ai-settings" element={<AiSettingsPage />} />
         <Route
           path="*"
           element={

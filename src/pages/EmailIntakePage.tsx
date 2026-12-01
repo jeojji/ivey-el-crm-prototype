@@ -557,7 +557,7 @@ function EmailIntake({ onReset }: { onReset: () => void }) {
                   </div>
                 ))}
               </dl>
-              {aiMeta && <p className="mt-3 text-xs text-neutral-600">Some details were suggested by local AI ({aiMeta.model}) and are shown here for you to confirm.</p>}
+              {aiMeta && <p className="mt-3 text-xs text-neutral-600">Some details were suggested by AI ({aiMeta.model}) and are shown here for you to confirm.</p>}
               <p className="mt-3 text-xs text-neutral-500">Everything above is saved together. If saving fails, nothing is saved.</p>
             </Card>
 

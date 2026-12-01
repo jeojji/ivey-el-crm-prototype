@@ -160,7 +160,7 @@ export function ApplicationDetailPage() {
             {appDocs.length ? (
               <DocumentList documents={appDocs} />
             ) : (
-              <p className="text-sm text-neutral-600">No documents yet. Add the partner's application form or proposal (PDF or Word) to keep it here for reference. The local AI can summarize it for briefs.</p>
+              <p className="text-sm text-neutral-600">No documents yet. Add the partner's application form or proposal (PDF or Word) to keep it here for reference. The AI can summarize it for briefs.</p>
             )}
           </Card>
 

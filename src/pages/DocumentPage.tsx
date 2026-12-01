@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../components/Modal';
 import { MoreActions } from '../components/Menu';
 import { DocumentSummaryView, documentMeta, fileKindLabel } from '../components/documents';
 import type { DocumentRecord } from '../types';
+import { AiWhere, aiName, readingText } from '../components/aiStatus';
 
 type View = 'original' | 'text';
 
@@ -112,26 +113,23 @@ function SummaryCard({ doc }: { doc: DocumentRecord }) {
     <Card title="AI summary">
       {doc.summary ? <DocumentSummaryView summary={doc.summary} /> : (
         <p className="text-sm text-neutral-600">
-          {readable ? 'No summary yet. The local AI can list what the document says, each point with a quote from it, plus what it doesn’t say. Briefs for this application then include those passages.' : 'This document has no readable text, so the AI can’t summarize it.'}
+          {readable ? 'No summary yet. The AI can list what the document says, each point with a quote from it, plus what it doesn’t say. Briefs for this application then include those passages.' : 'This document has no readable text, so the AI can’t summarize it.'}
         </p>
       )}
       {readable && (
         <div className="mt-4 border-t border-neutral-100 pt-4">
           <p className="text-xs text-neutral-600">
-            {availability.state === 'checking' && 'Checking for the local model…'}
-            {availability.state === 'available' && <>Runs on this computer with <strong className="font-semibold">{availability.model}</strong>. Nothing leaves this computer. Usually 20–90 seconds.</>}
-            {availability.state === 'demo' && 'Local AI isn’t available in the online demo. Summaries can only be made on a computer set up with Ollama (see the setup guide).'}
-            {availability.state === 'unavailable' && <>Local AI is unavailable: {availability.reason}</>}
+            <AiWhere availability={availability} noun="document" demoText="AI isn’t available in the online demo. Summaries can only be made on Lauren's installation (local model or Copilot)." />
           </p>
           {error && <p role="alert" className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"><Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {running !== null ? (
               <>
-                <span role="status" className="text-sm text-neutral-700">Reading the document on this computer… {elapsed}s</span>
+                <span role="status" className="text-sm text-neutral-700">{readingText(availability, 'the document')} {elapsed}s</span>
                 <Button size="sm" variant="secondary" onClick={() => { cancelRef.current?.abort(); setRunning(null); }}>Cancel</Button>
               </>
             ) : availability.state === 'available' ? (
-              <Button size="sm" variant={doc.summary ? 'secondary' : 'primary'} icon="note" onClick={run}>{doc.summary ? 'Summarize again' : 'Summarize with local AI'}</Button>
+              <Button size="sm" variant={doc.summary ? 'secondary' : 'primary'} icon="note" onClick={run}>{doc.summary ? 'Summarize again' : `Summarize with ${aiName(availability)}`}</Button>
             ) : availability.state === 'unavailable' ? (
               <Button size="sm" variant="ghost" onClick={() => { setAvailability({ state: 'checking' }); checkLocalAi().then(setAvailability); }}>Check again</Button>
             ) : null}
@@ -258,7 +256,7 @@ export function DocumentPage() {
               <div><dt className="text-xs text-neutral-500">File</dt><dd>{fileKindLabel(doc.fileKind)} · {documentMeta(doc).split(' · ').slice(1).join(' · ')}</dd></div>
               <div><dt className="text-xs text-neutral-500">Text</dt><dd>{TEXT_STATUS_LABELS[doc.textStatus] ?? doc.textStatus}</dd></div>
               <div><dt className="text-xs text-neutral-500">Added</dt><dd>{formatDateTime(doc.createdAt)}</dd></div>
-              {doc.aiAssist && <div><dt className="text-xs text-neutral-500">AI suggestions</dt><dd className="text-neutral-700">Local AI ({doc.aiAssist.model}) suggested {doc.aiAssist.appliedFields.length} application detail{doc.aiAssist.appliedFields.length === 1 ? '' : 's'}, which you reviewed.</dd></div>}
+              {doc.aiAssist && <div><dt className="text-xs text-neutral-500">AI suggestions</dt><dd className="text-neutral-700">AI ({doc.aiAssist.model}) suggested {doc.aiAssist.appliedFields.length} application detail{doc.aiAssist.appliedFields.length === 1 ? '' : 's'}, which you reviewed.</dd></div>}
               {citedBy > 0 && <div><dt className="text-xs text-neutral-500">Used in</dt><dd>{citedBy} saved brief{citedBy === 1 ? '' : 's'}</dd></div>}
             </dl>
           </Card>

@@ -29,7 +29,7 @@ export function LatestBriefCard({ brief, prepLink }: { brief?: Brief; prepLink: 
       {brief ? (
         <div className="text-sm">
           <p className="flex flex-wrap items-center gap-2 text-xs text-neutral-600">
-            Saved {formatDate(brief.generatedAt)}{about && ` · ${about}`} · made with local AI from {brief.sources.length} records
+            Saved {formatDate(brief.generatedAt)}{about && ` · ${about}`} · made with AI from {brief.sources.length} records
             {fresh?.outdated && <Badge className="bg-amber-50 text-amber-900 ring-amber-300">May be outdated</Badge>}
           </p>
           {brief.content.summary.length > 0 ? (
@@ -50,7 +50,7 @@ export function LatestBriefCard({ brief, prepLink }: { brief?: Brief; prepLink: 
           </Link>
         </div>
       ) : (
-        <p className="text-sm text-neutral-600">No saved brief yet. “Prepare for conversation” summarises the records with the local AI, with each fact linked to the record it came from.</p>
+        <p className="text-sm text-neutral-600">No saved brief yet. “Prepare for conversation” summarises the records with the AI, with each fact linked to the record it came from.</p>
       )}
     </Card>
   );

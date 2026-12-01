@@ -441,4 +441,6 @@ export interface StatusResponse {
   available: boolean;
   model: string;
   reason?: string;
+  /** 'local' = Ollama on this computer; 'copilot' = Microsoft 365 Copilot (text is sent to Microsoft). */
+  provider?: 'local' | 'copilot';
 }

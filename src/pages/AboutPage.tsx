@@ -86,15 +86,15 @@ export function AboutPage() {
                   <td className="py-3 text-neutral-800">Companies, contacts, applications and pipeline, campaigns (tracking only), follow-ups, activity history, “Add email” with manual review, applications started from a PDF or Word document (kept with the application and viewable), project feedback and flags, CSV import/export, JSON backup and restore.</td>
                 </tr>
                 <tr>
-                  <td className="py-3 pr-4"><Badge className="bg-violet-50 text-violet-800 ring-violet-200">AI suggestions</Badge><p className="mt-1 text-xs text-neutral-500">{DEMO_MODE ? 'Not in this online demo' : 'Local computer only'}</p></td>
+                  <td className="py-3 pr-4"><Badge className="bg-violet-50 text-violet-800 ring-violet-200">AI suggestions</Badge><p className="mt-1 text-xs text-neutral-500">{DEMO_MODE ? 'Not in this online demo' : 'Local model, or Copilot if set up'}</p></td>
                   <td className="py-3 text-neutral-800">
-                    Suggested details from a pasted email or an application document, document summaries with quotes, and relationship briefs with conversation prep. They run on a model on your own computer (Ollama), are always shown as suggestions with sources, and are never saved without your confirmation.
-                    {DEMO_MODE && <span className="mt-1 block text-neutral-600">This online demo can't run them: they need the local installation (see SETUP-LOCAL-AI.md in the project).</span>}
+                    Suggested details from a pasted email or an application document, document summaries with quotes, and relationship briefs with conversation prep. They use either a model on this computer (Ollama, nothing leaves the computer) or, once Ivey IT has set it up and you've signed in, Microsoft 365 Copilot (text is sent to Microsoft). You choose on the AI settings page. Results are always shown as suggestions with sources and are never saved without your confirmation.
+                    {DEMO_MODE && <span className="mt-1 block text-neutral-600">This online demo can't run them: they need the installation on Lauren's laptop (see SETUP-LOCAL-AI.md and SETUP-COPILOT.md in the project).</span>}
                   </td>
                 </tr>
                 <tr>
                   <td className="py-3 pr-4"><Badge className="bg-neutral-100 text-neutral-700 ring-neutral-200">Not connected</Badge><p className="mt-1 text-xs text-neutral-500">Not built in the prototype</p></td>
-                  <td className="py-3 text-neutral-800">Outlook or any inbox, Salesforce, Calendly or calendars, meeting note-taking tools, cloud AI services, sending email or running sequences, sign-in and shared access for colleagues.</td>
+                  <td className="py-3 text-neutral-800">Outlook or any inbox, Salesforce, Calendly or calendars, meeting note-taking tools, any AI service other than Microsoft 365 Copilot, sending email or running sequences, sign-in and shared access for colleagues.</td>
                 </tr>
               </tbody>
             </table>
@@ -103,7 +103,7 @@ export function AboutPage() {
 
         <Card title="Not connected">
           <ul className="space-y-2.5 text-sm text-neutral-700">
-            {['Email (Outlook / Gmail)', 'Salesforce', 'Calendly or calendars', 'Cloud AI services'].map((s) => (
+            {['Email (Outlook / Gmail)', 'Salesforce', 'Calendly or calendars', 'Other cloud AI services'].map((s) => (
               <li key={s} className="flex items-center gap-2">
                 <Icon name="x" className="h-4 w-4 text-neutral-400" />
                 {s}: <span className="text-neutral-500">not connected</span>
@@ -112,10 +112,10 @@ export function AboutPage() {
           </ul>
           <p className="mt-4 text-sm text-neutral-600">Every activity is logged by hand. Nothing is sent, synced or read from other systems.</p>
           <p className="mt-3 text-sm text-neutral-600">
-            <strong className="font-semibold text-neutral-800">Local AI (optional):</strong>{' '}
+            <strong className="font-semibold text-neutral-800">AI (optional):</strong>{' '}
             {DEMO_MODE
-              ? 'not available in this online demo. On a computer set up with Ollama, “Add email” and “New application from a document” can suggest details using a model that runs entirely on that computer.'
-              : '“Add email” and “New application from a document” can suggest details using a model running on this computer through Ollama. Emails and documents are never sent to a cloud AI, and there is no cloud fallback. Suggestions are only proposals that you review.'}
+              ? 'not available in this online demo. On Lauren’s installation it uses a model on her computer, or Microsoft 365 Copilot once Ivey IT has set it up.'
+              : <>Uses the model on this computer, or Microsoft 365 Copilot if Ivey IT has set it up and you have signed in. Copilot is never used unless you choose it, and the app never switches between them by itself. <Link to="/ai-settings" className="font-medium text-ivey-700 hover:underline">AI settings</Link></>}
           </p>
         </Card>
 

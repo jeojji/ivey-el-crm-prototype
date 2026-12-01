@@ -399,6 +399,21 @@ size, page count, SHA-256 fingerprint, the extracted text, notes, optional `aiAs
 file itself is in the browser's IndexedDB (`el-relationship-workspace-files`), because localStorage is too
 small. JSON backups embed the files (base64, `documentFiles`) and restore them. Reset/clear removes them.
 
+## AI provider: local model or Microsoft 365 Copilot
+
+Requested 2026-12-01: Ivey uses Copilot, and the local model is slow, so Lauren should be able to connect her own
+Copilot. Built as an opt-in second provider (**AI settings** page). Setup and data notes: `SETUP-COPILOT.md`.
+
+| Need | How it's met |
+| --- | --- |
+| Use Lauren's Copilot | Microsoft 365 Copilot Chat API (preview), with Lauren's own sign-in (device code) and an app registered by Ivey IT. |
+| Faster, smarter answers | The same prompts and safety checks, sent to Copilot instead of Ollama. |
+| Clear about data | Every AI button says whether text stays on the computer or goes to Microsoft. The settings page lists exactly what is sent. |
+| No surprises | Copilot is used only when chosen and signed in. There is no automatic fallback either way. |
+
+Open items for Ivey IT and the privacy office: approve the seven required Graph permissions, confirm Copilot licensing,
+and confirm that sending partner emails and documents to Copilot is acceptable.
+
 ## Campaign tracking
 
 From Lauren's "Campaigns" section: outreach for **all EL project types**, for (1) inviting new partners

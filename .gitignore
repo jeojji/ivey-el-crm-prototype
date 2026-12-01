@@ -3,6 +3,10 @@ dist
 .DS_Store
 *.log
 
+# Copilot settings from Ivey IT (tenant and app ids). Kept on Lauren's laptop only.
+.env.local
+.env.*.local
+
 # Private reference material (real contact details). Never commit.
 reference/
 *.docx

@@ -1,6 +1,9 @@
-// Small local backend for AI extraction, mounted inside the Vite dev/preview server at /local-ai/*.
-// It talks only to an Ollama runtime on this computer (127.0.0.1). There is no cloud AI and no
-// cloud fallback: if the local model is unavailable, the request fails and the form is filled by hand.
+// Small local backend for AI, mounted inside the Vite dev/preview server at /local-ai/*.
+// Two providers, chosen explicitly by Lauren on the AI settings page:
+//  - 'local': an Ollama runtime on this computer (127.0.0.1 only). Nothing leaves the computer.
+//  - 'copilot': Microsoft 365 Copilot in Ivey's tenant (server/copilot.ts). Opt-in: needs IT's app
+//    settings and Lauren's own sign-in. Text is sent to Microsoft when it's used.
+// There is never an automatic fallback from one provider to the other, and no other AI service.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import {
@@ -35,6 +38,8 @@ import {
   type DocumentSummaryResponse,
 } from '../src/ai/brief';
 
+import { CopilotConnector, copilotConfig, COPILOT_MODEL_NAME, type CopilotStatus } from './copilot';
+
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const MAX_BODY_BYTES = 400_000;
@@ -46,6 +51,32 @@ export interface LocalAiOptions {
   model?: string;
   timeoutMs?: number;
   briefTimeoutMs?: number;
+  /** Settings from .env.local (COPILOT_TENANT_ID, COPILOT_CLIENT_ID, COPILOT_TIME_ZONE, AI_PROVIDER). */
+  env?: Record<string, string | undefined>;
+}
+
+export type Provider = 'local' | 'copilot';
+
+/** Provider state for this running app (memory only: restarting the app signs out of Copilot). */
+class AiState {
+  readonly copilot: CopilotConnector;
+  provider: Provider;
+  constructor(env: Record<string, string | undefined>) {
+    const cfg = copilotConfig(env);
+    this.copilot = new CopilotConnector(cfg);
+    // Copilot is the default only when IT has configured it (or AI_PROVIDER says so); otherwise local.
+    this.provider = cfg && env.AI_PROVIDER !== 'local' ? 'copilot' : 'local';
+  }
+}
+const states = new WeakMap<LocalAiOptions, AiState>();
+const defaultOpts: LocalAiOptions = {};
+function stateFor(opts: LocalAiOptions): AiState {
+  let st = states.get(opts);
+  if (!st) {
+    st = new AiState({ ...process.env, ...(opts.env ?? {}) });
+    states.set(opts, st);
+  }
+  return st;
 }
 
 function config(opts: LocalAiOptions) {
@@ -77,7 +108,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Pro
   }
 }
 
-export async function getStatus(opts: LocalAiOptions = {}): Promise<StatusResponse> {
+async function ollamaStatus(opts: LocalAiOptions): Promise<StatusResponse> {
   const c = config(opts);
   if (isCloudModel(c.model)) return { available: false, model: c.model, reason: 'Cloud models are not allowed. Choose a model that runs on this computer.' };
   try {
@@ -91,6 +122,29 @@ export async function getStatus(opts: LocalAiOptions = {}): Promise<StatusRespon
   } catch {
     return { available: false, model: c.model, reason: 'Ollama isn’t running on this computer. Start it, then try again.' };
   }
+}
+
+/** Status of the provider currently chosen. */
+export async function getStatus(opts: LocalAiOptions = defaultOpts): Promise<StatusResponse> {
+  const st = stateFor(opts);
+  if (st.provider === 'copilot') {
+    const cs = st.copilot.status();
+    if (!cs.configured) return { available: false, model: COPILOT_MODEL_NAME, provider: 'copilot', reason: 'Copilot isn’t set up on this computer. Choose “On this computer” on the AI settings page, or ask Ivey IT for the settings.' };
+    if (!cs.signedIn) return { available: false, model: COPILOT_MODEL_NAME, provider: 'copilot', reason: 'Sign in to Microsoft 365 Copilot on the AI settings page.' };
+    return { available: true, model: COPILOT_MODEL_NAME, provider: 'copilot' };
+  }
+  return { ...(await ollamaStatus(opts)), provider: 'local' };
+}
+
+export interface AiSettings {
+  provider: Provider;
+  local: StatusResponse;
+  copilot: CopilotStatus;
+}
+
+export async function getSettings(opts: LocalAiOptions = defaultOpts): Promise<AiSettings> {
+  const st = stateFor(opts);
+  return { provider: st.provider, local: await ollamaStatus(opts), copilot: st.copilot.status() };
 }
 
 function parseInput(body: unknown): EmailInput | null {
@@ -116,8 +170,10 @@ type ModelCall = { ok: true; content: string; durationMs: number; model: string 
 
 /** One structured-output request to the local model, with every failure turned into a plain message. */
 async function callModel(opts: LocalAiOptions, req: { schema: object; system: string; user: string; numPredict: number; timeoutMs: number }): Promise<ModelCall> {
+  const st = stateFor(opts);
+  if (st.provider === 'copilot') return st.copilot.call(req);
   const c = config(opts);
-  const status = await getStatus(opts);
+  const status = await ollamaStatus(opts);
   if (!status.available) {
     return { ok: false, code: status.reason?.includes('isn’t downloaded') ? 'model-missing' : 'unavailable', message: status.reason ?? 'Local AI is unavailable.' };
   }
@@ -187,7 +243,7 @@ function parseDocumentSummaryRequest(body: unknown): DocumentSummaryRequest | nu
   return { fileName: sstr(b.fileName, 200), companyName: sstr(b.companyName, 200), sources, partsTotal: Number.isInteger(total) && total >= sources.length ? total : sources.length };
 }
 
-export async function documentSummary(body: unknown, opts: LocalAiOptions = {}): Promise<DocumentSummaryResponse> {
+export async function documentSummary(body: unknown, opts: LocalAiOptions = defaultOpts): Promise<DocumentSummaryResponse> {
   const req = parseDocumentSummaryRequest(body);
   if (!req) return { ok: false, code: 'bad-request', message: 'This document has no readable text to summarize.' };
   const c = config(opts);
@@ -217,7 +273,7 @@ function parseBriefRequest(body: unknown): BriefRequest | null {
   };
 }
 
-export async function brief(body: unknown, opts: LocalAiOptions = {}): Promise<BriefResponse> {
+export async function brief(body: unknown, opts: LocalAiOptions = defaultOpts): Promise<BriefResponse> {
   const req = parseBriefRequest(body);
   if (!req) return { ok: false, code: 'bad-request', message: 'Choose at least one record to base the brief on.' };
   const c = config(opts);
@@ -231,7 +287,7 @@ export async function brief(body: unknown, opts: LocalAiOptions = {}): Promise<B
   }
 }
 
-export async function extract(body: unknown, opts: LocalAiOptions = {}): Promise<ExtractResponse> {
+export async function extract(body: unknown, opts: LocalAiOptions = defaultOpts): Promise<ExtractResponse> {
   const c = config(opts);
   const input = parseInput(body);
   if (!input) return { ok: false, code: 'bad-request', message: 'There’s no text to read yet.' };
@@ -280,13 +336,46 @@ function allowed(req: IncomingMessage): boolean {
   return true;
 }
 
-export function localAiPlugin(opts: LocalAiOptions = {}): Plugin {
+export function localAiPlugin(opts: LocalAiOptions = defaultOpts): Plugin {
+  stateFor(opts); // reads the Copilot settings once at startup
   config(opts); // fail fast on a non-local Ollama URL
   const handler = async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith('/local-ai/')) return next();
     if (!allowed(req)) return send(res, 403, { ok: false, code: 'error', message: 'Local AI only accepts requests from this computer.' });
     try {
       if (req.method === 'GET' && req.url === '/local-ai/status') return send(res, 200, await getStatus(opts));
+      if (req.method === 'GET' && req.url === '/local-ai/settings') return send(res, 200, await getSettings(opts));
+      if ((req.method === 'POST' && req.url === '/local-ai/settings') || req.url?.startsWith('/local-ai/copilot/')) {
+        if (req.method !== 'POST' || !String(req.headers['content-type']).includes('application/json')) return send(res, 415, { ok: false, code: 'bad-request', message: 'Expected JSON.' });
+        let body: Record<string, unknown> = {};
+        try {
+          body = ((await readJson(req)) ?? {}) as Record<string, unknown>;
+        } catch {
+          return send(res, 400, { ok: false, code: 'bad-request', message: 'The request couldn’t be read.' });
+        }
+        const st = stateFor(opts);
+        if (req.url === '/local-ai/settings') {
+          if (body.provider !== 'local' && body.provider !== 'copilot') return send(res, 400, { ok: false, code: 'bad-request', message: 'Unknown provider.' });
+          st.provider = body.provider;
+          return send(res, 200, await getSettings(opts));
+        }
+        if (req.url === '/local-ai/copilot/sign-in') {
+          try {
+            await st.copilot.startSignIn();
+          } catch (err) {
+            return send(res, 400, { ok: false, code: 'bad-request', message: err instanceof Error ? err.message : 'Sign-in couldn’t start.' });
+          }
+          return send(res, 200, await getSettings(opts));
+        }
+        if (req.url === '/local-ai/copilot/cancel') {
+          st.copilot.cancelSignIn();
+          return send(res, 200, await getSettings(opts));
+        }
+        if (req.url === '/local-ai/copilot/sign-out') {
+          st.copilot.signOut();
+          return send(res, 200, await getSettings(opts));
+        }
+      }
       if (req.method === 'POST' && req.url === '/local-ai/extract') {
         if (!String(req.headers['content-type']).includes('application/json')) return send(res, 415, { ok: false, code: 'bad-request', message: 'Expected JSON.' });
         let body: unknown;

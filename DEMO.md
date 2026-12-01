@@ -80,7 +80,7 @@ never depends on it.
 | Category | What's in it |
 | --- | --- |
 | **Working (saved in this browser)** | Companies, contacts, activity history, follow-ups, applications with Lauren's 10 stages, applications started from a PDF/Word document (kept and viewable), Add email (manual), CSV import and export, JSON backup and restore, campaigns (tracking only), feedback and flags, dashboard, demo-data reset. |
-| **AI suggestions (local computer only)** | Add email and application-document suggestions, document summaries, and relationship briefs. These are always proposals: each one shows its source, and nothing is saved, sent or created without your confirmation. |
+| **AI suggestions (local model, or Microsoft 365 Copilot if set up)** | Add email and application-document suggestions, document summaries, and relationship briefs. These are always proposals: each one shows its source, and nothing is saved, sent or created without your confirmation. |
 | **Not connected / not built** | Salesforce, Outlook or any email account, Calendly, note-taking tools, cloud AI, sending emails or sequences, login, sharing between people. |
 
 ## Data storage limitation and proposed migration
